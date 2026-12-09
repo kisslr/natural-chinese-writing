@@ -62,6 +62,34 @@ class RhythmTests(unittest.TestCase):
         self.assertEqual(hits, [])
 
 
+class WordListTests(unittest.TestCase):
+    """The scorer must not be stricter than the skill's own pattern list.
+
+    Every signpost and reversal the scorer counts has to appear in
+    references/patterns.md or SKILL.md. Otherwise the script flags prose the
+    skill itself permits, and the numbers stop meaning anything.
+    """
+
+    def _sources(self):
+        patterns = (
+            ROOT / "skills" / "natural-chinese-writing" / "references" / "patterns.md"
+        ).read_text(encoding="utf-8")
+        skill = (ROOT / "skills" / "natural-chinese-writing" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        return patterns, skill
+
+    def test_signposts_come_from_the_skill(self):
+        patterns, skill = self._sources()
+        missing = [w for w in score.SIGNPOSTS if w not in patterns and w not in skill]
+        self.assertEqual(missing, [], f"signposts not defined by the skill: {missing}")
+
+    def test_reversals_come_from_the_skill(self):
+        patterns, skill = self._sources()
+        missing = [w for w in score.REVERSALS if w not in patterns and w not in skill]
+        self.assertEqual(missing, [], f"reversals not defined by the skill: {missing}")
+
+
 class ColonTests(unittest.TestCase):
     def test_url_colon_is_exception(self):
         _allowed, suspicious = score.colon_report("参见 https://example.com/a")

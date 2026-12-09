@@ -56,8 +56,24 @@ skills/natural-chinese-writing/
 └── references/
     └── patterns.md           模式清单、改写示例（按需读取，不预加载）
 scripts/
-└── validate_skill.py         结构校验，标准库，无依赖
+└── validate_skill.py         结构校验与敏感内容扫描，标准库，无依赖
+tests/
+└── test_validate_skill.py    校验器的单元测试
+evaluations/
+└── forward-eval.md           七个前向评估场景与判据
 ```
+
+## 项目文件
+
+| 文件 | 作用 |
+|---|---|
+| `SKILL.md` | 技能入口，决策骨架与硬规则 |
+| `references/patterns.md` | 信号词与改法清单，按需读取 |
+| `scripts/validate_skill.py` | 结构、元数据、示例标点与敏感内容校验 |
+| `tests/` | 校验器单元测试 |
+| `evaluations/forward-eval.md` | 前向评估场景（尚未运行） |
+| `CONTRIBUTING.md` | 改规则的三处同步要求与 CI 拦截清单 |
+| `SECURITY.md` | 安全边界与报告方式 |
 
 ## 明确不做的事
 

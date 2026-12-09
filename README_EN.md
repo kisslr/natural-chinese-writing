@@ -55,6 +55,14 @@ skills/natural-chinese-writing/
     └── patterns.md           pattern list and rewrite examples (loaded on demand)
 scripts/
 └── validate_skill.py         structure validator, standard library only
+tests/
+├── test_validate_skill.py    validator unit tests
+└── test_score.py             scorer unit tests
+evaluations/
+├── forward-eval.md           seven forward-evaluation scenarios and rules
+├── score.py                  mechanical scoring, standard library only
+├── fixtures/                 synthetic inputs, no real coursework
+└── runs/                     run records; empty means not run
 ```
 
 ## Explicit non-goals

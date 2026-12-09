@@ -2,7 +2,19 @@
 
 一个面向中文课程作业、论文、报告和读书笔记的 Agent Skill。把读起来像机器写的文字改得像真人写的，同时守住事实、证据、信息量和必要限定。
 
+English: [README_EN.md](README_EN.md)
+
 它解决的不是「能不能通过某个检测器」，而是「这段话像一个具体的人在讲事情吗」。
+
+<p>
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-313131">
+  <img alt="version" src="https://img.shields.io/badge/version-1.0.0-c4473a">
+  <img alt="agent skills" src="https://img.shields.io/badge/Agent_Skills-standard-6b6258">
+</p>
+
+**类别**：中文写作 / 文本编辑 · **形态**：Agent Skill（SKILL.md 标准）· **语言**：中文
+
+此仓库属于「写作辅助」类 Agent Skill。同类项目侧重去除 AI 检测痕迹，本技能侧重在不改动事实的前提下让中文表达自然、有判断、有节奏，并自带结构校验器与 CI。
 
 ## 它做什么
 
@@ -52,6 +64,15 @@ scripts/
 - 不承诺绕过任何 AIGC 检测器。
 - 不做检测器打分选版本、按检测分数换同义词、同形字或错别字注入、正式文本里刻意加口吃。
 - 不处理排版、参考文献格式、LaTeX 命令和交叉引用，只改纯中文叙述句。
+
+## 版本
+
+| 版本 | 日期 | 主要变化 |
+|---|---|---|
+| [1.0.0](https://github.com/kisslr/natural-chinese-writing/releases/tag/v1.0.0) | 2026-12-09 | 首个稳定版：两遍改稿、保量原则、句长三条件、模式清单、校验器与 CI |
+| 0.1.0 | 2026-12-09 | 初始骨架与 SKILL.md |
+
+完整记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可
 

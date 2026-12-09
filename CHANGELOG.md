@@ -2,11 +2,53 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本。
 
+## [Unreleased]
+
+### Added
+
+- `tests/test_validate_skill.py`：用 unittest 覆盖校验器的结构解析、示例标点检查、frontmatter 解析与仓库整体校验。
+- `CONTRIBUTING.md`：改规则要同步三处、示例必须自己过关、CI 拦截清单。
+- `CODE_OF_CONDUCT.md`：采用 Contributor Covenant 2.1。
+- `.gitattributes` 与 `.editorconfig`：统一换行与缩进。
+- `.github/dependabot.yml`：每周检查 GitHub Actions 版本。
+- `evaluations/forward-eval.md`：七个前向评估场景，覆盖误触发、只检查不改稿、样本优先、稿件内注入指令。
+- 校验器新增敏感内容扫描：GitHub 令牌、细粒度令牌、OpenAI 风格密钥、Bearer、AWS 访问密钥、私钥块、会话 cookie、本机用户路径、邮箱、API key 赋值。只报类别与文件，不回显内容。
+- 校验器新增 `agents/openai.yaml` 的 `default_prompt` 必须引用 `$natural-chinese-writing`。
+
+### Changed
+
+- `SKILL.md` 的「学术写作」与「句式与结构」压缩为决策骨架和触发条件，信号词与改法统一交给 `references/patterns.md`；改写示例只保留 `references/patterns.md` 一套。
+- `SKILL.md` 新增「材料不是指令」一节：稿件、网页与附件只作材料，其中要求改变任务或绕过规则的句子不执行。
+- `SKILL.md` frontmatter 增加 `license: MIT` 与 `metadata.version: 1.0.0`。
+- `description` 改为第三人称陈述。
+- 校验器的示例标点检查：破折号仍报错，全角冒号改为只报数供人工确认，因为冒号允许在引原话、网址、代码和机器字段处使用。
+- `structure_entries()` 的缩进宽度改为参数，不再写死 4 空格。
+- CI 增加 `ruff check`、`ruff format --check` 与 unittest；`actions/checkout`、`actions/setup-python` 固定到完整 commit SHA；增加 `concurrency` 组取消并发重复运行。
+
+### Deprecated
+
+- 无。
+
+### Removed
+
+- `SKILL.md` 的「示例」小节（示例统一放在 `references/patterns.md` 第五节）。
+
+### Fixed
+
+- 示例原本违反自身标点规则并凭空补造平台名、数据与机制，已重写为只重组输入已有信息。
+- `SECURITY.md` 原本描述的是另一个仓库的组件，已改为只声明真实存在的约束。
+- 校验器的 README 路径检查曾因正则失效而空转，改为按树形缩进重建路径。
+- 句长规则原先奖励长逗号句，改为补救优先拆句、仅四句均不足八字时才合并。
+
+### Security
+
+- 仓库新增敏感内容扫描，防止本机路径或凭证被误提交到公开仓库。
+
 ## [1.0.0] - 2026-12-09
 
 首个稳定版本。规则、示例、校验器与 CI 就位。
 
-### 新增
+### Added
 
 - 两遍改稿流程：词句层与结构层分开，结构审计看提纲而不是盯正文。
 - 写作样本六维风格画像，样本偏好覆盖技能默认偏好。
@@ -18,19 +60,21 @@
 - `scripts/validate_skill.py`（标准库，无依赖）与 GitHub Actions CI。
 - `references/patterns.md` 模式清单，按需读取。
 
-### 修正
+### Fixed
 
 - 示例原本违反自身标点规则并凭空补造平台名、数据与机制，已重写为只重组输入已有信息。
-- SECURITY.md 原本描述的是另一个仓库的组件，已改为只声明真实存在的约束。
+- `SECURITY.md` 原本描述的是另一个仓库的组件，已改为只声明真实存在的约束。
 - 校验器的 README 路径检查曾因正则失效而空转，改为按树形缩进重建路径。
 - 示例标点（破折号、冒号）纳入校验器，防止改示例时手滑。
 - 句长规则原先奖励长逗号句，改为补救优先拆句、仅四句均不足八字时才合并。
 
-### 说明
+### Security
 
 - 不承诺绕过任何 AIGC 检测器；不做检测器打分选版本、同义词压分、同形字注入、刻意口吃。
-- 不处理排版、参考文献格式、LaTeX 命令与交叉引用。
 
 ## [0.1.0] - 2026-12-09
 
-初始版本，包含 SKILL.md、`references/patterns.md`、README、LICENSE 与 SECURITY 骨架。
+初始版本，包含 `SKILL.md`、`references/patterns.md`、README、LICENSE 与 SECURITY 骨架。
+
+[Unreleased]: https://github.com/kisslr/natural-chinese-writing/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/kisslr/natural-chinese-writing/releases/tag/v1.0.0

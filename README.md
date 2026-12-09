@@ -23,7 +23,7 @@ Codex         ~/.agents/skills/natural-chinese-writing/
 WorkBuddy     ~/.workbuddy/skills/natural-chinese-writing/
 ```
 
-也可以把 `SKILL.md` 当作系统提示词贴进任何支持自定义指令的对话。
+完整安装需保留 `agents/` 与 `references/` 两个子目录。也可以把 `SKILL.md` 当作系统提示词贴进任何支持自定义指令的对话。
 
 ## 使用
 
@@ -38,9 +38,13 @@ WorkBuddy     ~/.workbuddy/skills/natural-chinese-writing/
 
 ```text
 skills/natural-chinese-writing/
-├── SKILL.md                 决策骨架、两条底线、两遍流程、交稿扫描
+├── SKILL.md                  决策骨架、两条底线、两遍流程、交稿扫描
+├── agents/
+│   └── openai.yaml           接口元数据、显示名与默认提示
 └── references/
-    └── patterns.md          模式清单、改写示例（按需读取，不预加载）
+    └── patterns.md           模式清单、改写示例（按需读取，不预加载）
+scripts/
+└── validate_skill.py         结构校验，标准库，无依赖
 ```
 
 ## 明确不做的事

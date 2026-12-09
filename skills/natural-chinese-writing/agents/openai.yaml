@@ -1,0 +1,6 @@
+interface:
+  display_name: "自然中文写作"
+  short_description: "中文正式文体去机器腔，保事实、信息量与个人声音，改稿先确认文体"
+  default_prompt: "使用 $natural-chinese-writing 改下面这段中文。先确认文体，再动表达；事实、数字和必要限定不要改。"
+policy:
+  allow_implicit_invocation: true

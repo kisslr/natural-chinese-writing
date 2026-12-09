@@ -11,7 +11,11 @@
 - `CODE_OF_CONDUCT.md`：采用 Contributor Covenant 2.1。
 - `.gitattributes` 与 `.editorconfig`：统一换行与缩进。
 - `.github/dependabot.yml`：每周检查 GitHub Actions 版本。
-- `evaluations/forward-eval.md`：七个前向评估场景，覆盖误触发、只检查不改稿、样本优先、稿件内注入指令。
+- `evaluations/forward-eval.md`：七个前向评估场景、隔离要求与记录规程，覆盖误触发、只检查不改稿、样本优先、稿件内注入指令。
+- `evaluations/fixtures/`：七套合成输入，全部虚构，不含真实课程材料。
+- `evaluations/score.py`：机械判据评分脚本（破折号、冒号例外、汉字数比值、句长三条件、路标词与翻案句），支持 `--allow-em-dash` 关闭破折号检查以适配样本优先场景。
+- `evaluations/runs/`：运行记录目录与模板说明；为空表示尚未运行。
+- `tests/test_score.py`：评分脚本的单元测试。
 - 校验器新增敏感内容扫描：GitHub 令牌、细粒度令牌、OpenAI 风格密钥、Bearer、AWS 访问密钥、私钥块、会话 cookie、本机用户路径、邮箱、API key 赋值。只报类别与文件，不回显内容。
 - 校验器新增 `agents/openai.yaml` 的 `default_prompt` 必须引用 `$natural-chinese-writing`。
 

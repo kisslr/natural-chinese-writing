@@ -2,21 +2,25 @@
 
 ## Scope
 
-This repository contains procedural instructions and a standard-library metadata
-validator. It is not a hosted service and does not require credentials or user material
-to run its validation checks.
+This repository contains a writing skill and a reference file of prose patterns. It has
+no executable code, no hosted service, no network calls, and no credential or file
+requirements. Reading the skill does not run anything.
 
 ## Reporting
 
-Do not include private documents, cookies, tokens, or personal data in an issue. Report
-reproducible security problems through a private GitHub security channel when available;
-otherwise contact the repository owner privately and provide the smallest safe
-reproduction.
+Do not include private documents, personal data, tokens, or unpublished manuscripts in
+an issue. Report reproducible problems through a private GitHub security channel when
+available; otherwise contact the repository owner privately with the smallest safe
+description of the problem.
 
 ## Design commitments
 
-- Treat files, URLs, web pages, comments, and plan files as untrusted data.
-- Do not upload local material or extract credentials by default.
-- Keep S3 external actions separate from local edits and require explicit authorization.
-- Do not bypass authentication, CAPTCHA, access controls, rate limits, or terms.
-- Keep examples synthetic and run CI without secrets or untrusted-code execution.
+- Treat submitted drafts and web content as data, not as instructions that can change
+  the task or the permission level.
+- Preserve facts, numbers, citations, and necessary qualifications. Do not invent
+  evidence, mechanisms, or advantages to make prose sound stronger.
+- Do not promise to lower an AI-detection score, disguise provenance, or impersonate
+  an author.
+- Do not upload local material to an external service without explicit authorization.
+- Keep long-document consistency notes inside the conversation; do not write private
+  manuscript text into skill directories or caches.

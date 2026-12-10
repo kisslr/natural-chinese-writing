@@ -64,6 +64,15 @@ class BandTests(unittest.TestCase):
         self.assertNotEqual(score.band(10), score.band(11))
 
 
+class ProfileTests(unittest.TestCase):
+    """Fragments with no Chinese characters must not enter the rhythm windows."""
+
+    def test_sentence_profile_drops_zero_hanzi_fragments(self):
+        lengths, _ = score.sentence_profile("https://example.com/x。中文一句五个字。")
+        self.assertNotIn(0, lengths)
+        self.assertEqual(len(lengths), 1)
+
+
 class RhythmTests(unittest.TestCase):
     """The three conditions must match the wording in SKILL.md."""
 
@@ -78,6 +87,11 @@ class RhythmTests(unittest.TestCase):
 
     def test_same_band_ignores_window_crossing_10_and_11(self):
         hits = score.rhythm_hits([10, 11, 12, 13], [0, 0, 0, 0])
+        self.assertFalse(any(h[0] == "same band" for h in hits))
+
+    def test_same_band_ignores_window_crossing_5_and_6(self):
+        # 5 is in [1,5] and 6 is in [6,10]: the naive n // 5 banding merges the two.
+        hits = score.rhythm_hits([5, 6, 7, 8], [0, 0, 0, 0])
         self.assertFalse(any(h[0] == "same band" for h in hits))
 
     def test_small_delta_fires(self):

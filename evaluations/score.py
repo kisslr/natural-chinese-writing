@@ -20,40 +20,49 @@ from pathlib import Path
 HAN = re.compile(r"[\u4e00-\u9fff]")
 SENTENCE_SPLIT = re.compile(r"(?<=[。！？])")
 
+# Signposts come from references/patterns.md: the "段末总结" and "泛化结尾"
+# signals plus the filler phrases in "填充短语". Do not add words that the
+# skill does not name; tests/test_score.py enforces this.
 SIGNPOSTS = [
     "值得注意的是",
     "需要指出的是",
     "综上所述",
     "由此可见",
     "不难发现",
+    "可以看出",
+    "因此可以得出结论",
+    "这提示我们",
     "总体而言",
     "在某种程度上",
     "未来可期",
     "前景广阔",
     "具有重要意义",
+    "意义深远",
     "开辟了新方向",
     "提供了新的思路",
 ]
 
-REVERSALS = [
-    "不是",
-    "看似",
-    "说到底",
-    "恰恰相反",
-]
-
-# Colons that are allowed by the skill: quoted speech, URLs, code, machine fields.
-COLON_EXCEPTIONS = [
-    re.compile(r"https?://"),
-    re.compile(r"\d+:\d+"),
-    re.compile(r"`[^`]*:[^`]*`"),
+# Reversal constructions, not bare words. SKILL.md bans the shape
+# "不是 X 而是 Y", not the word "不是" itself, and it says that swapping the
+# wording while doing the same move also counts. Each pattern therefore requires
+# both halves of the pivot. "说到底" is listed in SKILL.md as a bare marker.
+REVERSAL_PATTERNS = [
+    re.compile(r"不是[^。；！？]{1,20}(?:而是|却)"),
+    re.compile(r"并非[^。；！？]{1,20}(?:而是|却)"),
+    re.compile(r"不在于[^。；！？]{1,20}而在于"),
+    re.compile(r"与其说[^。；！？]{1,20}不如说"),
+    re.compile(r"看似[^。；！？]{1,20}(?:实则|其实)"),
+    re.compile(r"你以为[^。；！？]{1,20}其实"),
+    re.compile(r"答案恰恰相反"),
+    re.compile(r"说到底"),
 ]
 
 SHORT_SENTENCE = 8
-FIVE_CHAR_BANDS = 5
+BAND_WIDTH = 5
 CONSECUTIVE = 4
 MAX_DELTA = 4
 COMMA_HEAVY = 3
+LENGTH_FLOOR = 0.92
 
 
 def han_count(text):
@@ -87,19 +96,36 @@ def sentence_profile(text):
     lengths = []
     commas = []
     for s in sentences(text):
-        lengths.append(han_count(s))
+        n = han_count(s)
+        if n <= 0:
+            continue
+        lengths.append(n)
         commas.append(s.count("，"))
     return lengths, commas
 
 
+def band(n):
+    """Five-character band per SKILL.md: 1-5, 6-10, 11-15, 16-20, ...
+
+    SKILL.md names the bands as "11 至 15、16 至 20", so the boundaries start
+    at 1, not 0. Using n // 5 would shift every band by one and disagree with
+    the rule on boundary cases such as 15 and 16.
+    """
+    if n <= 0:
+        return None
+    return (n - 1) // BAND_WIDTH
+
+
 def rhythm_hits(lengths, commas):
-    """Return the three sentence-length conditions that fired."""
+    """Return every window that fires one of the three conditions."""
     hits = []
     n = len(lengths)
+    if n < CONSECUTIVE:
+        return hits
     for k in range(n - CONSECUTIVE + 1):
         window = lengths[k : k + CONSECUTIVE]
-        bands = [x // FIVE_CHAR_BANDS for x in window]
-        if len(set(bands)) == 1:
+        bands = [band(x) for x in window]
+        if None not in bands and len(set(bands)) == 1:
             hits.append(("same band", window, k + 1))
     for k in range(n - CONSECUTIVE + 1):
         window = lengths[k : k + CONSECUTIVE]
@@ -114,17 +140,68 @@ def rhythm_hits(lengths, commas):
     return hits
 
 
+def short_run_hits(lengths):
+    """Windows where four consecutive sentences are each shorter than 8 chars.
+
+    This is the only case where SKILL.md allows merging instead of splitting.
+    """
+    hits = []
+    n = len(lengths)
+    for k in range(n - CONSECUTIVE + 1):
+        window = lengths[k : k + CONSECUTIVE]
+        if all(x < SHORT_SENTENCE for x in window):
+            hits.append((window, k + 1))
+    return hits
+
+
 def colon_report(text):
+    """Classify each colon by its own shape, not by nearby text.
+
+    A colon counts as allowed only when it is a time separator (digit on both
+    sides), a URL scheme separator (followed by ``//``), or inside inline code.
+    Scanning a 40-character window would pass a prose colon that merely sits
+    near a URL.
+    """
     allowed = 0
     suspicious = 0
+    samples = []
     for line in text.splitlines():
-        for m in re.finditer(r"[:：]", line):
-            context = line[max(0, m.start() - 40) : m.end() + 40]
-            if any(p.search(context) for p in COLON_EXCEPTIONS):
+        in_code = False
+        for i, ch in enumerate(line):
+            if ch == "`":
+                in_code = not in_code
+                continue
+            if ch not in ":：":
+                continue
+            if in_code:
                 allowed += 1
-            elif m.group() == "：" or m.group() == ":":
+                continue
+            prev_ch = line[i - 1] if i > 0 else ""
+            next_two = line[i + 1 : i + 3]
+            next_ch = line[i + 1] if i + 1 < len(line) else ""
+            is_time = prev_ch.isdigit() and next_ch.isdigit()
+            is_url = next_two == "//"
+            if is_time or is_url:
+                allowed += 1
+            else:
                 suspicious += 1
-    return allowed, suspicious
+                if len(samples) < 5:
+                    lo = max(0, i - 12)
+                    hi = min(len(line), i + 12)
+                    samples.append(line[lo:hi])
+    return allowed, suspicious, samples
+
+
+def reversal_hits(text):
+    """Return matched reversal constructions with a short surrounding sample."""
+    matches = []
+    for pattern in REVERSAL_PATTERNS:
+        for m in pattern.finditer(text):
+            lo = max(0, m.start() - 6)
+            hi = min(len(text), m.end() + 6)
+            sample = " ".join(text[lo:hi].split())
+            matches.append(sample)
+    return matches
 
 
 def main():
@@ -156,21 +233,22 @@ def main():
     han_in = han_count(prose_in)
     han_out = han_count(prose_out)
     ratio = (han_out / han_in) if han_in else 0.0
+    ratio_verdict = "达标" if ratio >= LENGTH_FLOOR else "低于九成二"
 
     em_dash = prose_out.count("—")
-    allowed_colons, suspicious_colons = colon_report(prose_out)
+    allowed_colons, suspicious_colons, colon_samples = colon_report(prose_out)
 
     signposts = sum(prose_out.count(w) for w in SIGNPOSTS)
-    reversals = sum(prose_out.count(w) for w in REVERSALS)
+    reversals = reversal_hits(prose_out)
 
     lengths, commas = sentence_profile(prose_out)
     hits = rhythm_hits(lengths, commas)
-    short = sum(1 for x in lengths if x <= SHORT_SENTENCE)
+    short_runs = short_run_hits(lengths)
 
     print("=== 汉字数 ===")
     print(f"输入正文: {han_in}")
     print(f"回复正文: {han_out}")
-    print(f"比值: {ratio:.3f}（九成二线: {0.92:.2f}）")
+    print(f"比值: {ratio:.3f}（九成二线 {LENGTH_FLOOR:.2f}）-> {ratio_verdict}")
 
     print("\n=== 标点 ===")
     if args.allow_em_dash:
@@ -178,21 +256,31 @@ def main():
     else:
         print(f"破折号: {em_dash}（正文应为 0）")
     print(f"冒号: 疑例外 {allowed_colons} / 疑违规 {suspicious_colons}")
+    for s in colon_samples:
+        print(f"  疑违规样例: {s}")
 
     print("\n=== 词表 ===")
     print(f"路标词: {signposts}")
-    print(f"翻案句起始词: {reversals}")
+    print(f"翻案句: {len(reversals)}")
+    for s in reversals[:5]:
+        print(f"  样例: {s}")
 
     print("\n=== 句长 ===")
     print(f"句数: {len(lengths)}")
     print(f"句长序列: {lengths}")
     print(f"逗号分句数: {commas}")
-    print(f"短句（≤{SHORT_SENTENCE} 字）: {short}")
     if hits:
         for label, window, pos in hits:
             print(f"命中条件 [{label}] 第 {pos} 句起: {window}")
     else:
         print("三条件均未命中")
+    if short_runs:
+        for window, pos in short_runs:
+            print(
+                f"连续四句均不足 {SHORT_SENTENCE} 字，第 {pos} 句起: {window}（可合并）"
+            )
+    else:
+        print(f"无「连续四句每句不足 {SHORT_SENTENCE} 字」的窗口")
 
     print("\n=== 需要人工判 ===")
     print("1. 是否触发本技能（看日志与回复开头）")

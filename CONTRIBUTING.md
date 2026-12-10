@@ -56,6 +56,35 @@ python3 scripts/validate_skill.py
 python3 -m unittest discover -s tests -v
 ```
 
+## 提交粒度
+
+耦合的改动必须放在同一次提交里。所谓耦合，指一项改动只有在另一项也在场时才成立：
+
+| 耦合组合 | 拆开会怎样 |
+|---|---|
+| 校验器 + 它新要求的字段或小节 | 新规则先落地，被检查的文件还没补，CI 必红 |
+| `SKILL.md` 的规则 + `references/patterns.md` 的信号词 | 规则说禁、清单没写，脚本与文档打架 |
+| 规则 + 示例 | 示例违反刚立的规则 |
+| workflow + 它调用的脚本 | 脚本没到，CI 找不到文件 |
+| README 结构块 + 目录增删 | 结构块指向不存在的路径 |
+
+理由不只是「CI 会红」。拆开提交会让二分定位（`git bisect`）落在不自洽的状态上，也让别人 clone 到中间某个提交时无法复现通过。本项目就出现过一次：校验器先提交、`SKILL.md` 后提交，中间那次提交在 CI 上真实失败了。
+
+GitHub 的 Contents API 一次只能写一个文件。要原子提交多个文件，用 Git Data API 四步：
+
+```bash
+# 1. 为每个文件建 blob，记下返回的 sha
+gh api repos/OWNER/REPO/git/blobs -X POST -f content="$(base64 -w0 文件路径)" -f encoding=base64 --jq .sha
+# 2. 基于当前 tree 建新 tree，列出所有改动
+gh api repos/OWNER/REPO/git/trees -X POST --input tree.json --jq .sha
+# 3. 建 commit，parent 指向当前 HEAD
+gh api repos/OWNER/REPO/git/commits -X POST -f message="..." -f tree=TREE_SHA -f parents[]=HEAD_SHA --jq .sha
+# 4. 更新分支引用
+gh api repos/OWNER/REPO/git/refs/heads/main -X PATCH -f sha=NEW_COMMIT_SHA
+```
+
+只改一个文件时，Contents API 一次 PUT 就是原子的，不必走 Git Data API。
+
 ## 提交信息
 
 一句话说清改了什么，用中文或英文都可以。涉及规则变更时，在正文里写清改了哪条规则、为什么。

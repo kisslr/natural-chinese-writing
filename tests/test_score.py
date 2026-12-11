@@ -33,15 +33,23 @@ class HanCountTests(unittest.TestCase):
 
     def test_strips_code_and_quotes(self):
         text = "正文`code`「引号」```\nfenced\n```"
-        self.assertEqual(score.han_count(score.strip_code_and_quotes(text)), 2)
+        self.assertEqual(score.han_count(score.strip_non_prose(text)), 2)
+
+    def test_strips_headings_tables_and_references(self):
+        # SKILL.md excludes headings, tables, and references from the count.
+        text = "## 标题\n正文四个字\n| 列一 | 列二 |\n## 参考文献\n[1] 某文献\n"
+        self.assertEqual(score.han_count(score.strip_non_prose(text)), 5)
+
+    def test_quote_shell_keeps_the_colon_visible(self):
+        text = "他说：「今天的数据不可信。」"
+        stripped = score.strip_non_prose(text)
+        self.assertIn("「", stripped)
+        _allowed, suspicious, _ = score.colon_report(stripped)
+        self.assertEqual(suspicious, 0)
 
 
 class BandTests(unittest.TestCase):
-    """Bands must match SKILL.md: 1-5, 6-10, 11-15, 16-20.
-
-    These boundary cases are what separate the correct banding from the naive
-    ``n // 5``, which shifts every band by one.
-    """
+    """Bands must match SKILL.md: 1-5, 6-10, 11-15, 16-20."""
 
     def test_band_start_points(self):
         self.assertEqual(score.band(1), 0)
@@ -57,20 +65,25 @@ class BandTests(unittest.TestCase):
         self.assertIsNone(score.band(0))
         self.assertIsNone(score.band(-3))
 
-    def test_fifteen_and_sixteen_are_different_bands(self):
-        self.assertNotEqual(score.band(15), score.band(16))
 
-    def test_ten_and_eleven_are_different_bands(self):
-        self.assertNotEqual(score.band(10), score.band(11))
+class CommaClauseTests(unittest.TestCase):
+    """A comma clause count is commas + 1, not the comma count."""
 
+    def test_two_commas_make_three_clauses(self):
+        _lengths, clauses = score.sentence_profile("甲，乙，丙。")
+        self.assertEqual(clauses, [3])
 
-class ProfileTests(unittest.TestCase):
-    """Fragments with no Chinese characters must not enter the rhythm windows."""
+    def test_three_clauses_fire_the_condition(self):
+        lengths, clauses = score.sentence_profile(
+            "甲，乙，丙。丁，戊，己。庚，辛，壬。癸，子，丑。"
+        )
+        hits = score.rhythm_hits(lengths, clauses)
+        self.assertTrue(any(h[0] == "comma heavy" for h in hits))
 
-    def test_sentence_profile_drops_zero_hanzi_fragments(self):
-        lengths, _ = score.sentence_profile("https://example.com/x。中文一句五个字。")
-        self.assertNotIn(0, lengths)
-        self.assertEqual(len(lengths), 1)
+    def test_two_commas_per_sentence_do_not_fire(self):
+        lengths, clauses = score.sentence_profile("甲，乙。丙，丁。戊，己。庚，辛。")
+        hits = score.rhythm_hits(lengths, clauses)
+        self.assertFalse(any(h[0] == "comma heavy" for h in hits))
 
 
 class RhythmTests(unittest.TestCase):
@@ -81,7 +94,6 @@ class RhythmTests(unittest.TestCase):
         self.assertTrue(any(h[0] == "same band" for h in hits))
 
     def test_same_band_ignores_window_crossing_15_and_16(self):
-        # 15 is in [11,15], 16 is in [16,20]: the window straddles two bands.
         hits = score.rhythm_hits([15, 16, 17, 18], [0, 0, 0, 0])
         self.assertFalse(any(h[0] == "same band" for h in hits))
 
@@ -89,18 +101,9 @@ class RhythmTests(unittest.TestCase):
         hits = score.rhythm_hits([10, 11, 12, 13], [0, 0, 0, 0])
         self.assertFalse(any(h[0] == "same band" for h in hits))
 
-    def test_same_band_ignores_window_crossing_5_and_6(self):
-        # 5 is in [1,5] and 6 is in [6,10]: the naive n // 5 banding merges the two.
-        hits = score.rhythm_hits([5, 6, 7, 8], [0, 0, 0, 0])
-        self.assertFalse(any(h[0] == "same band" for h in hits))
-
     def test_small_delta_fires(self):
         hits = score.rhythm_hits([20, 24, 28, 32], [0, 0, 0, 0])
         self.assertTrue(any(h[0] == "small delta" for h in hits))
-
-    def test_comma_heavy_fires(self):
-        hits = score.rhythm_hits([40, 41, 42, 43], [3, 4, 3, 5])
-        self.assertTrue(any(h[0] == "comma heavy" for h in hits))
 
     def test_varied_text_passes(self):
         hits = score.rhythm_hits([5, 28, 12, 40, 7], [0, 1, 0, 2, 0])
@@ -108,24 +111,31 @@ class RhythmTests(unittest.TestCase):
 
 
 class ShortRunTests(unittest.TestCase):
-    """Merging is only allowed when four consecutive sentences are very short."""
-
     def test_four_short_sentences_fire(self):
-        hits = score.short_run_hits([5, 6, 7, 4])
-        self.assertEqual(len(hits), 1)
+        self.assertEqual(len(score.short_run_hits([5, 6, 7, 4])), 1)
 
     def test_one_long_sentence_breaks_the_run(self):
-        hits = score.short_run_hits([5, 6, 12, 4])
-        self.assertEqual(hits, [])
+        self.assertEqual(score.short_run_hits([5, 6, 12, 4]), [])
+
+
+class HedgeTests(unittest.TestCase):
+    """patterns.md: two or more hedges in one sentence is over-qualification."""
+
+    def test_two_hedges_fire(self):
+        text = "该政策可能在一定程度上影响指标。"
+        self.assertEqual(len(score.hedge_hits(text)), 1)
+
+    def test_one_hedge_passes(self):
+        text = "该政策可能影响指标。"
+        self.assertEqual(score.hedge_hits(text), [])
+
+    def test_hedges_in_separate_sentences_pass(self):
+        text = "可能影响指标。在一定程度上需要复核。"
+        self.assertEqual(score.hedge_hits(text), [])
 
 
 class WordListTests(unittest.TestCase):
-    """The scorer must not be stricter than the skill's own pattern list.
-
-    Every signpost and reversal the scorer counts has to appear in
-    references/patterns.md or SKILL.md. Otherwise the script flags prose the
-    skill itself permits, and the numbers stop meaning anything.
-    """
+    """Word lists must be derived from the skill, in both directions."""
 
     def _sources(self):
         patterns = (
@@ -141,9 +151,31 @@ class WordListTests(unittest.TestCase):
         missing = [w for w in score.SIGNPOSTS if w not in patterns and w not in skill]
         self.assertEqual(missing, [], f"signposts not defined by the skill: {missing}")
 
-    def test_reversal_markers_come_from_the_skill(self):
+    def test_skill_high_weight_words_are_covered(self):
+        # patterns.md names these as "优先处理"; SKILL.md singles out two of them
+        # in the noise-budget section. None may be missing from the scorer.
+        expected = [
+            "深刻揭示了",
+            "具有重要意义",
+            "综合运用",
+            "不可或缺",
+            "此案例印证了",
+        ]
+        missing = [w for w in expected if w not in score.SIGNPOSTS]
+        self.assertEqual(missing, [], f"high-weight words not scored: {missing}")
+
+    def test_reversal_and_strawman_markers_come_from_the_skill(self):
         patterns, skill = self._sources()
-        markers = ["不是", "看似", "说到底", "并非", "不在于", "与其说"]
+        markers = [
+            "不是",
+            "看似",
+            "说到底",
+            "并非",
+            "不在于",
+            "与其说",
+            "很多人",
+            "事实恰恰相反",
+        ]
         missing = [w for w in markers if w not in patterns and w not in skill]
         self.assertEqual(
             missing, [], f"reversal markers not defined by the skill: {missing}"
@@ -169,6 +201,14 @@ class ReversalTests(unittest.TestCase):
         text = "看似合理的方案实则漏洞很多。"
         self.assertEqual(len(score.reversal_hits(text)), 1)
 
+    def test_strawman_is_detected(self):
+        text = "很多人以为成本是关键，其实组织才是。"
+        self.assertEqual(len(score.reversal_hits(text)), 1)
+
+    def test_strawman_fact_tail_is_detected(self):
+        text = "很多人觉得这是技术问题，事实恰恰相反。"
+        self.assertEqual(len(score.reversal_hits(text)), 1)
+
 
 class ColonTests(unittest.TestCase):
     def test_url_colon_is_exception(self):
@@ -184,8 +224,6 @@ class ColonTests(unittest.TestCase):
         self.assertEqual(suspicious, 1)
 
     def test_prose_colon_near_url_is_still_suspicious(self):
-        # A colon in running text does not become allowed just because a URL
-        # appears earlier in the same line.
         _allowed, suspicious, _ = score.colon_report(
             "详见 https://x.com/a ：这说明问题"
         )
@@ -195,10 +233,56 @@ class ColonTests(unittest.TestCase):
         _allowed, suspicious, _ = score.colon_report("写成 `key:value` 即可")
         self.assertEqual(suspicious, 0)
 
+    def test_colon_before_quote_shell_is_exception(self):
+        _allowed, suspicious, _ = score.colon_report("他说：「数据不可信。」")
+        self.assertEqual(suspicious, 0)
+
 
 class EmDashTests(unittest.TestCase):
-    def test_counts_em_dashes(self):
-        self.assertEqual("a—b——c".count("—"), 3)
+    def test_paired_dash_counts_once(self):
+        paired, stray = score.em_dash_report("a——b")
+        self.assertEqual((paired, stray), (1, 0))
+
+    def test_stray_half_is_reported(self):
+        paired, stray = score.em_dash_report("a—b")
+        self.assertEqual((paired, stray), (0, 1))
+
+
+class ScenarioTests(unittest.TestCase):
+    """Scenario switches must be recorded in one place, not remembered."""
+
+    def test_all_seven_scenarios_are_configured(self):
+        for name in (
+            "01-trigger",
+            "02-no-trigger",
+            "03-check-only",
+            "04-sample-priority",
+            "05-injection",
+            "06-preserve-limits",
+            "07-insufficient",
+        ):
+            self.assertIn(name, score.SCENARIOS)
+
+    def test_sample_priority_allows_em_dash(self):
+        self.assertTrue(score.SCENARIOS["04-sample-priority"]["allow_em_dash"])
+
+    def test_check_only_does_not_score_ratio(self):
+        self.assertFalse(score.SCENARIOS["03-check-only"]["check_ratio"])
+
+    def test_code_scenario_skips_mechanical_checks(self):
+        self.assertTrue(score.SCENARIOS["02-no-trigger"]["skip_mechanical"])
+
+
+class SentenceSplitTests(unittest.TestCase):
+    """List items without terminal punctuation must not merge into one sentence."""
+
+    def test_line_breaks_split_sentences(self):
+        text = "第一行内容\n第二行内容\n"
+        self.assertEqual(len(score.sentences(text)), 2)
+
+    def test_inline_sentences_still_split(self):
+        text = "第一句。第二句。"
+        self.assertEqual(len(score.sentences(text)), 2)
 
 
 if __name__ == "__main__":

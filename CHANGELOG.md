@@ -48,6 +48,17 @@
 - `evaluations/score.py` 的路标词表补齐 patterns.md 已列的「可以看出」「因此可以得出结论」「这提示我们」「意义深远」。
 - `evaluations/score.py` 的冒号判定原先扫前后 40 字窗口，导致 URL 旁边的正文冒号被误判为例外，改为只按冒号自身的形态（时间、`://`、行内代码）判断，并输出疑违规样例。
 - `evaluations/score.py` 增加「连续四句每句不足八字」的窗口判断与「低于九成二」的直接结论。
+- `evaluations/score.py` 的逗号分句数改为「逗号数 + 1」，与 SKILL.md 的「三个以上逗号分句」一致；此前把逗号数当分句数，边界处判反。
+- `evaluations/score.py` 补感叹号计数，此前硬规则零覆盖。
+- `evaluations/score.py` 的字数统计改为同时剔除标题、表格与参考文献段，只数正文，与 SKILL.md 的计数口径一致。
+- `evaluations/score.py` 的引号内容保留空壳，使「冒号引出人物原话」不再被误判为违规。
+- `evaluations/score.py` 的路标词补齐 patterns.md「段末案例套话」五项与「AI 高频词，优先处理」三项，并按 SKILL.md 噪声预算段的高权重词复核。
+- `evaluations/score.py` 新增「过度限定」判据（一句含两个以上模糊限定词）。
+- `evaluations/score.py` 修正稻草人检测：改为匹配「很多人以为 X，其实 Y」，并纠正把「答案恰恰相反」误标为 SKILL.md 出处的问题，原文是「事实恰恰相反」。
+- `evaluations/score.py` 新增 `--scenario` 开关：场景二跳过机械判据，场景三不判比值，场景四自动关闭破折号检查，不再靠人工记忆。
+- `evaluations/score.py` 的破折号改为分别报告成对 `——` 与落单 `—`，此前一个破折号被计为两个。
+- `evaluations/score.py` 的断句按行切分，列表项无句末标点不再与下一行并成一句。
+- `SKILL.md` 的冒号允许清单补入时间（如 10:30），使脚本的判定不再宽于规则。
 
 ### Security
 

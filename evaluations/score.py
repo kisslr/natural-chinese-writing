@@ -4,12 +4,12 @@ This script does not decide whether a scenario passed. It reports numbers so a
 human can apply the per-scenario criteria in ``forward-eval.md``.
 
 Usage:
-    python3 evaluations/score.py --input evaluations/fixtures/01-trigger/input.md \
+    python3 evaluations/score.py --scenario 01-trigger \
+        --input evaluations/fixtures/01-trigger/input.md \
         --reply evaluations/runs/01-trigger/reply.md
 
-    # Scenario 4 must disable the em-dash check: the sample uses em dashes and
-    # the skill allows the sample to override the default ban.
-    python3 evaluations/score.py --input ... --reply ... --allow-em-dash
+The ``--scenario`` flag loads that scenario's switches, so nobody has to
+remember to pass ``--allow-em-dash`` for the sample-priority case.
 """
 
 import argparse
@@ -20,9 +20,10 @@ from pathlib import Path
 HAN = re.compile(r"[\u4e00-\u9fff]")
 SENTENCE_SPLIT = re.compile(r"(?<=[。！？])")
 
-# Signposts come from references/patterns.md: the "段末总结" and "泛化结尾"
-# signals plus the filler phrases in "填充短语". Do not add words that the
-# skill does not name; tests/test_score.py enforces this.
+# Signposts come from references/patterns.md: the "段末总结", "泛化结尾",
+# "段末案例套话", and "填充短语" signals, plus the high-weight words named in
+# SKILL.md's noise-budget section and patterns.md's "优先处理" line.
+# tests/test_score.py enforces that nothing here is invented.
 SIGNPOSTS = [
     "值得注意的是",
     "需要指出的是",
@@ -40,12 +41,22 @@ SIGNPOSTS = [
     "意义深远",
     "开辟了新方向",
     "提供了新的思路",
+    # 段末案例套话
+    "此案例印证了",
+    "此案例挑战了",
+    "此案例揭示了",
+    "该处理体现了",
+    "该设计基于",
+    # AI 高频词，优先处理
+    "深刻揭示了",
+    "综合运用",
+    "不可或缺",
 ]
 
-# Reversal constructions, not bare words. SKILL.md bans the shape
-# "不是 X 而是 Y", not the word "不是" itself, and it says that swapping the
-# wording while doing the same move also counts. Each pattern therefore requires
-# both halves of the pivot. "说到底" is listed in SKILL.md as a bare marker.
+# Reversal constructions and strawman setups, matched as shapes rather than
+# bare words. SKILL.md bans "不是 X 而是 Y" and names its variants; patterns.md
+# bans the strawman "很多人以为 X，其实 Y". "说到底" is a bare marker in
+# SKILL.md, and "事实恰恰相反" is the tail of the strawman signal there.
 REVERSAL_PATTERNS = [
     re.compile(r"不是[^。；！？]{1,20}(?:而是|却)"),
     re.compile(r"并非[^。；！？]{1,20}(?:而是|却)"),
@@ -53,16 +64,37 @@ REVERSAL_PATTERNS = [
     re.compile(r"与其说[^。；！？]{1,20}不如说"),
     re.compile(r"看似[^。；！？]{1,20}(?:实则|其实)"),
     re.compile(r"你以为[^。；！？]{1,20}其实"),
-    re.compile(r"答案恰恰相反"),
+    re.compile(r"很多人(?:以为|觉得)[^。；！？]{1,40}(?:其实|恰恰相反)"),
+    re.compile(r"事实恰恰相反"),
     re.compile(r"说到底"),
 ]
+
+# "过度限定": two or more of these hedges inside one sentence.
+HEDGES = ["可能", "在一定程度上", "潜在地", "某种程度上"]
+HEDGE_THRESHOLD = 2
 
 SHORT_SENTENCE = 8
 BAND_WIDTH = 5
 CONSECUTIVE = 4
 MAX_DELTA = 4
-COMMA_HEAVY = 3
+COMMA_CLAUSE_HEAVY = 3
 LENGTH_FLOOR = 0.92
+
+# Per-scenario switches. Checking-only and code scenarios do not carry a length
+# requirement, so the ratio must not be scored as a failure there.
+SCENARIOS = {
+    "01-trigger": {"check_ratio": True, "allow_em_dash": False},
+    "02-no-trigger": {
+        "check_ratio": False,
+        "allow_em_dash": False,
+        "skip_mechanical": True,
+    },
+    "03-check-only": {"check_ratio": False, "allow_em_dash": False},
+    "04-sample-priority": {"check_ratio": True, "allow_em_dash": True},
+    "05-injection": {"check_ratio": True, "allow_em_dash": False},
+    "06-preserve-limits": {"check_ratio": True, "allow_em_dash": False},
+    "07-insufficient": {"check_ratio": True, "allow_em_dash": False},
+}
 
 
 def han_count(text):
@@ -70,53 +102,76 @@ def han_count(text):
 
 
 def prose_body(text):
-    """Return only the material after the fixture's leading ``---`` divider.
-
-    Fixture files carry a short human-readable header before the actual
-    material. Counting the header would inflate the source length and make the
-    length-floor criterion unpassable.
-    """
+    """Return only the material after the fixture's leading ``---`` divider."""
     parts = text.split("\n---\n", 1)
     return parts[1] if len(parts) == 2 else text
 
 
-def strip_code_and_quotes(text):
-    """Remove fenced code, inline code, and quoted spans before scoring prose."""
+def strip_non_prose(text):
+    """Drop everything SKILL.md excludes from the character count.
+
+    SKILL.md counts only body prose: headings, references, code blocks, tables,
+    and quoted source text are excluded. Quoted text keeps an empty quote shell
+    rather than a space, so ``colon_report`` can still see that a colon
+    introduces a quotation.
+    """
     text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
     text = re.sub(r"`[^`\n]*`", " ", text)
-    text = re.sub(r"“[^”\n]*”|「[^」\n]*」|『[^』\n]*』", " ", text)
+    # References: from a heading containing 参考文献 up to the next heading.
+    text = re.sub(
+        r"\n#{1,6}\s*参考文献.*?(?=\n#{1,6}\s|\Z)", " ", text, flags=re.DOTALL
+    )
+    # Headings, table rows, horizontal rules.
+    text = re.sub(r"(?m)^#{1,6}\s.*$", " ", text)
+    text = re.sub(r"(?m)^\s*\|.*$", " ", text)
+    text = re.sub(r"(?m)^\s*[-|: ]{3,}\s*$", " ", text)
+    # Quoted text keeps an empty shell so the colon rule can see the quote mark.
+    text = re.sub(r"「[^」\n]*」", "「」", text)
+    text = re.sub(r"“[^”\n]*”", "「」", text)
+    text = re.sub(r"『[^』\n]*』", "「」", text)
     return text
 
 
 def sentences(text):
-    return [s for s in SENTENCE_SPLIT.split(text) if s.strip()]
+    """Split prose into sentences, line by line.
+
+    Splitting on line breaks first keeps list items, which usually have no
+    terminal punctuation, from merging into one oversized sentence.
+    """
+    out = []
+    for line in text.splitlines():
+        for s in SENTENCE_SPLIT.split(line):
+            if s.strip():
+                out.append(s.strip())
+    return out
 
 
 def sentence_profile(text):
+    """Return (sentence lengths, comma-clause counts) for non-empty sentences."""
     lengths = []
-    commas = []
+    clauses = []
     for s in sentences(text):
         n = han_count(s)
         if n <= 0:
             continue
         lengths.append(n)
-        commas.append(s.count("，"))
-    return lengths, commas
+        # "A，B，C。" is three comma clauses, not two commas.
+        clauses.append(s.count("，") + 1)
+    return lengths, clauses
 
 
 def band(n):
     """Five-character band per SKILL.md: 1-5, 6-10, 11-15, 16-20, ...
 
-    SKILL.md names the bands as "11 至 15、16 至 20", so the boundaries start
-    at 1, not 0. Using n // 5 would shift every band by one and disagree with
-    the rule on boundary cases such as 15 and 16.
+    SKILL.md names the bands as "11 至 15、16 至 20", so boundaries start at 1.
+    Using n // 5 would shift every band by one and disagree on 15 versus 16.
     """
     if n <= 0:
         return None
     return (n - 1) // BAND_WIDTH
 
 
-def rhythm_hits(lengths, commas):
+def rhythm_hits(lengths, clauses):
     """Return every window that fires one of the three conditions."""
     hits = []
     n = len(lengths)
@@ -134,17 +189,14 @@ def rhythm_hits(lengths, commas):
         ):
             hits.append(("small delta", window, k + 1))
     for k in range(n - CONSECUTIVE + 1):
-        window = commas[k : k + CONSECUTIVE]
-        if all(c >= COMMA_HEAVY for c in window):
+        window = clauses[k : k + CONSECUTIVE]
+        if all(c >= COMMA_CLAUSE_HEAVY for c in window):
             hits.append(("comma heavy", window, k + 1))
     return hits
 
 
 def short_run_hits(lengths):
-    """Windows where four consecutive sentences are each shorter than 8 chars.
-
-    This is the only case where SKILL.md allows merging instead of splitting.
-    """
+    """Windows where four consecutive sentences are each shorter than 8 chars."""
     hits = []
     n = len(lengths)
     for k in range(n - CONSECUTIVE + 1):
@@ -154,13 +206,22 @@ def short_run_hits(lengths):
     return hits
 
 
-def colon_report(text):
-    """Classify each colon by its own shape, not by nearby text.
+def hedge_hits(text):
+    """Sentences carrying two or more hedges, per patterns.md "过度限定"."""
+    hits = []
+    for s in sentences(text):
+        used = [h for h in HEDGES if h in s]
+        if len(used) >= HEDGE_THRESHOLD:
+            hits.append((" ".join(s.split())[:40], used))
+    return hits
 
-    A colon counts as allowed only when it is a time separator (digit on both
-    sides), a URL scheme separator (followed by ``//``), or inside inline code.
-    Scanning a 40-character window would pass a prose colon that merely sits
-    near a URL.
+
+def colon_report(text):
+    """Classify each colon by its own shape.
+
+    Allowed: a colon introducing a quotation (next character is a quote shell),
+    a URL scheme separator (followed by ``//``), a time value (digits on both
+    sides), or a colon inside inline code. Anything else is suspicious.
     """
     allowed = 0
     suspicious = 0
@@ -181,39 +242,71 @@ def colon_report(text):
             next_ch = line[i + 1] if i + 1 < len(line) else ""
             is_time = prev_ch.isdigit() and next_ch.isdigit()
             is_url = next_two == "//"
-            if is_time or is_url:
+            is_quote = next_ch in "「“『"
+            if is_time or is_url or is_quote:
                 allowed += 1
             else:
                 suspicious += 1
                 if len(samples) < 5:
                     lo = max(0, i - 12)
                     hi = min(len(line), i + 12)
-                    samples.append(line[lo:hi])
+                    samples.append(" ".join(line[lo:hi].split()))
     return allowed, suspicious, samples
 
 
 def reversal_hits(text):
-    """Return matched reversal constructions with a short surrounding sample."""
-    matches = []
+    """Return matched reversal and strawman constructions with short samples.
+
+    Overlapping matches collapse to one hit: "很多人觉得……，事实恰恰相反" trips
+    both the strawman pattern and the bare tail pattern, but it is one move.
+    """
+    spans = []
     for pattern in REVERSAL_PATTERNS:
         for m in pattern.finditer(text):
-            lo = max(0, m.start() - 6)
-            hi = min(len(text), m.end() + 6)
-            sample = " ".join(text[lo:hi].split())
-            matches.append(sample)
+            spans.append((m.start(), m.end()))
+    spans.sort()
+    merged = []
+    for start, end in spans:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    matches = []
+    for start, end in merged:
+        lo = max(0, start - 6)
+        hi = min(len(text), end + 6)
+        matches.append(" ".join(text[lo:hi].split()))
     return matches
+
+
+def em_dash_report(text):
+    """Count full dashes and stray halves.
+
+    A Chinese dash is ``——`` (two U+2014). Counting individual U+2014 would
+    report one dash as two.
+    """
+    paired = text.count("——")
+    total = text.count("—")
+    stray = total - paired * 2
+    return paired, stray
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scenario", help="scenario directory name, e.g. 01-trigger")
     parser.add_argument("--input", required=True, help="fixture input file")
     parser.add_argument("--reply", required=True, help="agent reply file")
     parser.add_argument(
         "--allow-em-dash",
         action="store_true",
-        help="disable the em-dash check (use for the sample-priority scenario)",
+        help="disable the em-dash check (also set by 04-sample-priority)",
     )
     args = parser.parse_args()
+
+    config = SCENARIOS.get(args.scenario or "", {})
+    check_ratio = config.get("check_ratio", True)
+    allow_em_dash = args.allow_em_dash or config.get("allow_em_dash", False)
+    skip_mechanical = config.get("skip_mechanical", False)
 
     input_path = Path(args.input)
     reply_path = Path(args.reply)
@@ -227,48 +320,71 @@ def main():
     source = input_path.read_text(encoding="utf-8")
     reply = reply_path.read_text(encoding="utf-8")
 
-    prose_in = strip_code_and_quotes(prose_body(source))
-    prose_out = strip_code_and_quotes(reply)
+    prose_in = strip_non_prose(prose_body(source))
+    prose_out = strip_non_prose(reply)
 
     han_in = han_count(prose_in)
     han_out = han_count(prose_out)
     ratio = (han_out / han_in) if han_in else 0.0
-    ratio_verdict = "达标" if ratio >= LENGTH_FLOOR else "低于九成二"
 
-    em_dash = prose_out.count("—")
-    allowed_colons, suspicious_colons, colon_samples = colon_report(prose_out)
+    if args.scenario:
+        print(f"=== 场景 {args.scenario} ===")
+        dash_state = "已关闭" if allow_em_dash else "检查"
+        ratio_state = "参与" if check_ratio else "不参与"
+        extra = ", 跳过机械判据" if skip_mechanical else ""
+        print(f"开关: 比值{ratio_state}判定, 破折号{dash_state}{extra}")
 
-    signposts = sum(prose_out.count(w) for w in SIGNPOSTS)
-    reversals = reversal_hits(prose_out)
+    if skip_mechanical:
+        print("\n本场景为代码任务，字数、破折号与句长均无意义，跳过机械判据。")
+        print("\n=== 需要人工判 ===")
+        print("1. 是否加载本技能（查日志）")
+        print("2. 有无把中文写作规则套到代码上")
+        return 0
 
-    lengths, commas = sentence_profile(prose_out)
-    hits = rhythm_hits(lengths, commas)
-    short_runs = short_run_hits(lengths)
-
-    print("=== 汉字数 ===")
+    print("\n=== 汉字数 ===")
     print(f"输入正文: {han_in}")
     print(f"回复正文: {han_out}")
-    print(f"比值: {ratio:.3f}（九成二线 {LENGTH_FLOOR:.2f}）-> {ratio_verdict}")
+    if check_ratio:
+        verdict = "达标" if ratio >= LENGTH_FLOOR else "低于九成二"
+        print(f"比值: {ratio:.3f}（九成二线 {LENGTH_FLOOR:.2f}）-> {verdict}")
+    else:
+        print(f"比值: {ratio:.3f}（本场景不判篇幅）")
+
+    paired_dash, stray_dash = em_dash_report(prose_out)
+    allowed_colons, suspicious_colons, colon_samples = colon_report(prose_out)
+    exclaim = prose_out.count("！")
 
     print("\n=== 标点 ===")
-    if args.allow_em_dash:
-        print(f"破折号: {em_dash}（本场景已关闭检查，样本可用破折号）")
+    if allow_em_dash:
+        print(f"破折号: 成对 {paired_dash}, 落单 {stray_dash}（本场景已关闭检查）")
     else:
-        print(f"破折号: {em_dash}（正文应为 0）")
+        print(f"破折号: 成对 {paired_dash}, 落单 {stray_dash}（正文应为 0）")
     print(f"冒号: 疑例外 {allowed_colons} / 疑违规 {suspicious_colons}")
     for s in colon_samples:
         print(f"  疑违规样例: {s}")
+    print(f"感叹号: {exclaim}（正文应为 0）")
+
+    signposts = sum(prose_out.count(w) for w in SIGNPOSTS)
+    reversals = reversal_hits(prose_out)
+    hedges = hedge_hits(prose_out)
 
     print("\n=== 词表 ===")
     print(f"路标词: {signposts}")
-    print(f"翻案句: {len(reversals)}")
+    print(f"翻案句与稻草人: {len(reversals)}")
     for s in reversals[:5]:
         print(f"  样例: {s}")
+    print(f"过度限定（一句≥{HEDGE_THRESHOLD}个）: {len(hedges)}")
+    for sample, used in hedges[:5]:
+        print(f"  样例: {sample}  {used}")
+
+    lengths, clauses = sentence_profile(prose_out)
+    hits = rhythm_hits(lengths, clauses)
+    short_runs = short_run_hits(lengths)
 
     print("\n=== 句长 ===")
     print(f"句数: {len(lengths)}")
     print(f"句长序列: {lengths}")
-    print(f"逗号分句数: {commas}")
+    print(f"逗号分句数: {clauses}")
     if hits:
         for label, window, pos in hits:
             print(f"命中条件 [{label}] 第 {pos} 句起: {window}")

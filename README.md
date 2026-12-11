@@ -59,7 +59,8 @@ scripts/
 └── validate_skill.py         结构校验与敏感内容扫描，标准库，无依赖
 tests/
 ├── test_validate_skill.py    校验器的单元测试
-└── test_score.py             评分脚本的单元测试
+├── test_score.py             评分脚本的单元测试
+└── test_consistency.py       跨文件口径一致性断言
 evaluations/
 ├── forward-eval.md           七个前向评估场景、判据与运行规程
 ├── score.py                  机械判据评分脚本（标准库）

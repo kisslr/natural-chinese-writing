@@ -40,6 +40,15 @@ class HanCountTests(unittest.TestCase):
         text = "## 标题\n正文四个字\n| 列一 | 列二 |\n## 参考文献\n[1] 某文献\n"
         self.assertEqual(score.han_count(score.strip_non_prose(text)), 5)
 
+    def test_strips_plain_line_reference_heading(self):
+        # Chinese papers often write 参考文献 as a plain line, not a heading.
+        text = "正文五个字\n参考文献\n[1] 张三. 论文. 2020.\n"
+        self.assertEqual(score.han_count(score.strip_non_prose(text)), 5)
+
+    def test_strips_bold_reference_heading(self):
+        text = "正文五个字\n**参考文献**\n[1] 张三. 论文. 2020.\n"
+        self.assertEqual(score.han_count(score.strip_non_prose(text)), 5)
+
     def test_quote_shell_keeps_the_colon_visible(self):
         text = "他说：「今天的数据不可信。」"
         stripped = score.strip_non_prose(text)
@@ -152,14 +161,19 @@ class WordListTests(unittest.TestCase):
         self.assertEqual(missing, [], f"signposts not defined by the skill: {missing}")
 
     def test_skill_high_weight_words_are_covered(self):
-        # patterns.md names these as "优先处理"; SKILL.md singles out two of them
-        # in the noise-budget section. None may be missing from the scorer.
+        # patterns.md names the "段末案例套话" and "AI 高频词，优先处理" groups;
+        # SKILL.md's noise-budget section singles out two of them. All eight must
+        # be scored, or a rule named by the skill never gets reported.
         expected = [
             "深刻揭示了",
             "具有重要意义",
             "综合运用",
             "不可或缺",
             "此案例印证了",
+            "此案例挑战了",
+            "此案例揭示了",
+            "该处理体现了",
+            "该设计基于",
         ]
         missing = [w for w in expected if w not in score.SIGNPOSTS]
         self.assertEqual(missing, [], f"high-weight words not scored: {missing}")

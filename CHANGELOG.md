@@ -59,6 +59,15 @@
 - `evaluations/score.py` 的破折号改为分别报告成对 `——` 与落单 `—`，此前一个破折号被计为两个。
 - `evaluations/score.py` 的断句按行切分，列表项无句末标点不再与下一行并成一句。
 - `SKILL.md` 的冒号允许清单补入时间（如 10:30），使脚本的判定不再宽于规则。
+- `evaluations/score.py` 的 `--scenario` 改为 `choices` 校验，写错场景名直接报错退出，不再静默回退到默认开关。
+- `evaluations/score.py` 的参考文献剔除同时支持 Markdown 标题、纯文本行与加粗写法。
+- `evaluations/score.py` 的「过度限定」明确按类型计数（同一词重复出现只算一种），并在 docstring 写明。
+- `evaluations/score.py` 的断句 docstring 补记按行切分的代价（硬换行段落会被低估）。
+- `evaluations/score.py` 把场景二的跳过判断提到计算之前，不再白跑正则。
+- `references/patterns.md` 的冒号清单补入时间，与 SKILL.md 和脚本对齐。
+- `SKILL.md` 的交稿前扫描清单补入感叹号计数。
+- `evaluations/forward-eval.md` 的「格式违规」定义补入感叹号。
+- 新增 `tests/test_consistency.py`：断言 SKILL.md、patterns.md、forward-eval.md 三处的冒号允许清单与感叹号规则一致，并检查每个场景都有配套 fixture 与脚本条目。
 
 ### Security
 

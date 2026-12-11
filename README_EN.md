@@ -57,7 +57,8 @@ scripts/
 └── validate_skill.py         structure validator, standard library only
 tests/
 ├── test_validate_skill.py    validator unit tests
-└── test_score.py             scorer unit tests
+├── test_score.py             scorer unit tests
+└── test_consistency.py       cross-file wording consistency checks
 evaluations/
 ├── forward-eval.md           seven forward-evaluation scenarios and rules
 ├── score.py                  mechanical scoring, standard library only

@@ -117,10 +117,9 @@ def strip_non_prose(text):
     """
     text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
     text = re.sub(r"`[^`\n]*`", " ", text)
-    # References: from a heading containing 参考文献 up to the next heading.
-    text = re.sub(
-        r"\n#{1,6}\s*参考文献.*?(?=\n#{1,6}\s|\Z)", " ", text, flags=re.DOTALL
-    )
+    # References: a line that is just "参考文献" (optionally wrapped in #, *, or
+    # colons) starts the list; everything up to the next heading is dropped.
+    text = drop_reference_section(text)
     # Headings, table rows, horizontal rules.
     text = re.sub(r"(?m)^#{1,6}\s.*$", " ", text)
     text = re.sub(r"(?m)^\s*\|.*$", " ", text)
@@ -132,11 +131,38 @@ def strip_non_prose(text):
     return text
 
 
+def drop_reference_section(text):
+    """Remove a references section, whether headed by Markdown or plain text.
+
+    Chinese papers often write the heading as a plain line or bold text rather
+    than ``## 参考文献``. A line whose stripped form is exactly 参考文献 (after
+    removing #, *, spaces, and colons) starts the section; the next Markdown
+    heading or the end of text closes it.
+    """
+    out = []
+    skipping = False
+    for line in text.splitlines():
+        marker = line.strip().strip("#*：: ").strip()
+        if marker == "参考文献":
+            skipping = True
+            continue
+        if skipping:
+            if re.match(r"^#{1,6}\s", line):
+                skipping = False
+            else:
+                continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def sentences(text):
     """Split prose into sentences, line by line.
 
     Splitting on line breaks first keeps list items, which usually have no
-    terminal punctuation, from merging into one oversized sentence.
+    terminal punctuation, from merging into one oversized sentence. The cost is
+    that a paragraph hard-wrapped across lines becomes several short sentences,
+    so its length reads low. Agent replies are far more likely to contain lists
+    than hard wraps, so this trade favors the common case.
     """
     out = []
     for line in text.splitlines():
@@ -207,7 +233,11 @@ def short_run_hits(lengths):
 
 
 def hedge_hits(text):
-    """Sentences carrying two or more hedges, per patterns.md "过度限定"."""
+    """Sentences carrying two or more distinct hedge types.
+
+    patterns.md counts by type: one hedge repeated three times is still one
+    type, not three hits.
+    """
     hits = []
     for s in sentences(text):
         used = [h for h in HEDGES if h in s]
@@ -293,13 +323,17 @@ def em_dash_report(text):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scenario", help="scenario directory name, e.g. 01-trigger")
+    parser.add_argument(
+        "--scenario",
+        choices=sorted(SCENARIOS),
+        help="scenario directory name; an unknown name is an error, not a default",
+    )
     parser.add_argument("--input", required=True, help="fixture input file")
     parser.add_argument("--reply", required=True, help="agent reply file")
     parser.add_argument(
         "--allow-em-dash",
         action="store_true",
-        help="disable the em-dash check (also set by 04-sample-priority)",
+        help="disable the em-dash check (already set by 04-sample-priority)",
     )
     args = parser.parse_args()
 
@@ -320,13 +354,6 @@ def main():
     source = input_path.read_text(encoding="utf-8")
     reply = reply_path.read_text(encoding="utf-8")
 
-    prose_in = strip_non_prose(prose_body(source))
-    prose_out = strip_non_prose(reply)
-
-    han_in = han_count(prose_in)
-    han_out = han_count(prose_out)
-    ratio = (han_out / han_in) if han_in else 0.0
-
     if args.scenario:
         print(f"=== 场景 {args.scenario} ===")
         dash_state = "已关闭" if allow_em_dash else "检查"
@@ -340,6 +367,13 @@ def main():
         print("1. 是否加载本技能（查日志）")
         print("2. 有无把中文写作规则套到代码上")
         return 0
+
+    prose_in = strip_non_prose(prose_body(source))
+    prose_out = strip_non_prose(reply)
+
+    han_in = han_count(prose_in)
+    han_out = han_count(prose_out)
+    ratio = (han_out / han_in) if han_in else 0.0
 
     print("\n=== 汉字数 ===")
     print(f"输入正文: {han_in}")

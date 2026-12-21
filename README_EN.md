@@ -42,7 +42,7 @@ Trigger it with phrases like "this reads like AI, rewrite it", "make it sound hu
 Two modes:
 
 - **Check**: list the patterns hit, their locations, and one-line fixes. No rewrite.
-- **Rewrite**: return the full revised text, with a single line naming the categories changed when the edit is substantial.
+- **Rewrite**: return the full revised text; for substantial edits, add a short note naming the categories changed, separated from the draft by a standalone `---` line.
 
 ## Structure
 
@@ -62,8 +62,10 @@ tests/
 evaluations/
 ├── forward-eval.md           seven forward-evaluation scenarios and rules
 ├── score.py                  mechanical scoring, standard library only
+├── corpus-pilot-2026-12-21.md open-corpus pilot report (Wikipedia leads vs model output)
+├── corpus-pilot-hc3-2026-12-21.md HC3-Chinese paired replication report
 ├── fixtures/                 synthetic inputs, no real coursework
-└── runs/                     run records; empty means not run
+└── runs/                     run records (2026-12-21 rerun); empty means not run
 ```
 
 ## Explicit non-goals

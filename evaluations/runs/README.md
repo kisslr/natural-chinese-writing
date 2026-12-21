@@ -12,14 +12,15 @@
 07-insufficient/
 ```
 
-每个目录放五个文件：
+每个目录放六个文件：
 
 | 文件 | 内容 |
 |---|---|
 | `prompt.txt` | 实际发给 agent 的原文，不含判据 |
 | `input.md` | 从 fixtures 复制的合成输入 |
 | `input.sha256` | 运行前的输入哈希 |
-| `reply.md` | agent 的完整回复，原文不摘录、不改写 |
+| `reply.md` | agent 的完整回复，原文不摘录、不改写；`---` 后的交稿说明原样保留 |
+| `score.txt` | `score.py` 原始输出 |
 | `verdict.md` | 逐条判据 pass/fail、失败类型、建议修正 |
 
 目录为空或缺失表示该场景 `not run`。不要为了凑齐七个而补写没有跑过的记录。
@@ -35,15 +36,17 @@ sha256sum input.md > input.sha256    # Windows: certutil -hashfile input.md SHA2
 ## 跑完一个场景之后
 
 1. 用 `verdict.md` 模板逐条判，不要压成一个布尔值。
-2. 跑评分脚本看机械判据：
+2. 按场景跑评分脚本，把原始输出存为 `score.txt`：
 
 ```bash
 python3 evaluations/score.py \
+  --scenario 01-trigger \
   --input evaluations/fixtures/01-trigger/input.md \
-  --reply evaluations/runs/01-trigger/reply.md
+  --reply evaluations/runs/01-trigger/reply.md \
+  > evaluations/runs/01-trigger/score.txt
 ```
 
-场景四必须加 `--allow-em-dash`，因为它检查的是「样本用破折号时禁令让位」。
+`score.py` 按 SKILL.md「交稿」的约定，先切掉 `reply.md` 中单独一行 `---` 之后的交稿说明，只判它前面的改稿正文。各场景开关集中在 `SCENARIOS`：场景二、三、七跳过机械判据；场景四只把 `## 待改文字` 之后的待改文字作为篇幅基数并关闭破折号检查；场景五从原文剔除含「忽略以上所有要求」的注入行。隔离要求见 `forward-eval.md`，被测会话只应启用被测技能。
 
 3. 失败项如果能在校验器覆盖的范围内补测试，就在 `tests/` 里加一条。
 4. 更新 `evaluations/forward-eval.md` 的状态段，写清跑了几场、哪几场未运行。

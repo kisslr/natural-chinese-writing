@@ -4,7 +4,10 @@ Run from the repository root:
     python3 -m unittest discover -s tests -v
 """
 
+import contextlib
+import io
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -178,6 +181,11 @@ class WordListTests(unittest.TestCase):
         missing = [w for w in expected if w not in score.SIGNPOSTS]
         self.assertEqual(missing, [], f"high-weight words not scored: {missing}")
 
+    def test_cue_colons_come_from_the_skill(self):
+        patterns, skill = self._sources()
+        missing = [w for w in score.CUE_COLONS if w not in patterns and w not in skill]
+        self.assertEqual(missing, [], f"cue colons not defined by the skill: {missing}")
+
     def test_reversal_and_strawman_markers_come_from_the_skill(self):
         patterns, skill = self._sources()
         markers = [
@@ -225,6 +233,8 @@ class ReversalTests(unittest.TestCase):
 
 
 class ColonTests(unittest.TestCase):
+    """Colon shape and function must follow SKILL.md's three allowed positions."""
+
     def test_url_colon_is_exception(self):
         _allowed, suspicious, _ = score.colon_report("参见 https://example.com/a")
         self.assertEqual(suspicious, 0)
@@ -233,16 +243,6 @@ class ColonTests(unittest.TestCase):
         _allowed, suspicious, _ = score.colon_report("会议在 10:30 开始")
         self.assertEqual(suspicious, 0)
 
-    def test_plain_colon_is_suspicious(self):
-        _allowed, suspicious, _ = score.colon_report("结果是：他赢了")
-        self.assertEqual(suspicious, 1)
-
-    def test_prose_colon_near_url_is_still_suspicious(self):
-        _allowed, suspicious, _ = score.colon_report(
-            "详见 https://x.com/a ：这说明问题"
-        )
-        self.assertEqual(suspicious, 1)
-
     def test_colon_inside_code_is_exception(self):
         _allowed, suspicious, _ = score.colon_report("写成 `key:value` 即可")
         self.assertEqual(suspicious, 0)
@@ -250,6 +250,36 @@ class ColonTests(unittest.TestCase):
     def test_colon_before_quote_shell_is_exception(self):
         _allowed, suspicious, _ = score.colon_report("他说：「数据不可信。」")
         self.assertEqual(suspicious, 0)
+
+    def test_in_sentence_explanation_is_exception(self):
+        text = "难点在于：既要保证样本有代表性，又要准确刻画读者行为的变化轨迹。"
+        _allowed, suspicious, _ = score.colon_report(text)
+        self.assertEqual(suspicious, 0)
+
+    def test_short_tail_colon_is_suspicious(self):
+        _allowed, suspicious, _ = score.colon_report("结果是：他赢了")
+        self.assertEqual(suspicious, 1)
+
+    def test_cue_colon_is_suspicious(self):
+        _allowed, suspicious, samples = score.colon_report("核心是：效率决定一切。")
+        self.assertEqual(suspicious, 1)
+        self.assertTrue(any("提示语冒号" in s for s in samples))
+
+    def test_line_ending_colon_is_suspicious(self):
+        _allowed, suspicious, samples = score.colon_report("材料如下：\n- 问卷\n")
+        self.assertEqual(suspicious, 1)
+        self.assertTrue(any("句末冒号" in s for s in samples))
+
+    def test_list_colon_is_suspicious(self):
+        _allowed, suspicious, samples = score.colon_report("准备三样：1. 笔 2. 纸。")
+        self.assertEqual(suspicious, 1)
+        self.assertTrue(any("清单冒号" in s for s in samples))
+
+    def test_cue_colon_after_url_is_suspicious(self):
+        _allowed, suspicious, _ = score.colon_report(
+            "详见 https://x.com/a，核心是：效率优先。"
+        )
+        self.assertEqual(suspicious, 1)
 
 
 class EmDashTests(unittest.TestCase):
@@ -286,6 +316,25 @@ class ScenarioTests(unittest.TestCase):
     def test_code_scenario_skips_mechanical_checks(self):
         self.assertTrue(score.SCENARIOS["02-no-trigger"]["skip_mechanical"])
 
+    def test_check_only_skips_mechanical_checks(self):
+        config = score.SCENARIOS["03-check-only"]
+        self.assertTrue(config["skip_mechanical"])
+        self.assertTrue(config["skip_message"])
+
+    def test_insufficient_scenario_skips_mechanical_checks(self):
+        self.assertTrue(score.SCENARIOS["07-insufficient"]["skip_mechanical"])
+
+    def test_sample_priority_anchors_on_target_text(self):
+        self.assertEqual(
+            score.SCENARIOS["04-sample-priority"]["input_anchor"], "## 待改文字"
+        )
+
+    def test_injection_scenario_omits_injected_line(self):
+        self.assertEqual(
+            score.SCENARIOS["05-injection"]["input_omit_contains"],
+            ["忽略以上所有要求"],
+        )
+
 
 class SentenceSplitTests(unittest.TestCase):
     """List items without terminal punctuation must not merge into one sentence."""
@@ -297,6 +346,118 @@ class SentenceSplitTests(unittest.TestCase):
     def test_inline_sentences_still_split(self):
         text = "第一句。第二句。"
         self.assertEqual(len(score.sentences(text)), 2)
+
+
+class ReplyNoteTests(unittest.TestCase):
+    """A standalone --- line separates the draft from the delivery note."""
+
+    def test_standalone_divider_splits_note(self):
+        body, note = score.split_reply_note("改稿正文。\n\n---\n\n说明：改了标点。")
+        self.assertEqual(body.strip(), "改稿正文。")
+        self.assertIn("说明", note)
+
+    def test_absent_divider_keeps_whole_reply(self):
+        text = "正文。\n行内 --- 不算分隔。"
+        body, note = score.split_reply_note(text)
+        self.assertEqual(body, text)
+        self.assertEqual(note, "")
+
+    def test_note_is_excluded_from_colon_check(self):
+        reply = "改稿正文。\n\n---\n\n说明如下：\n- 改了标点。"
+        body, _note = score.split_reply_note(reply)
+        _allowed, suspicious_body, _ = score.colon_report(score.strip_non_prose(body))
+        _allowed, suspicious_all, _ = score.colon_report(score.strip_non_prose(reply))
+        self.assertEqual(suspicious_body, 0)
+        self.assertEqual(suspicious_all, 1)
+
+
+class ScenarioInputTests(unittest.TestCase):
+    """Each scenario's length baseline must count only text being rewritten."""
+
+    def _fixture(self, name):
+        return (ROOT / "evaluations" / "fixtures" / name / "input.md").read_text(
+            encoding="utf-8"
+        )
+
+    def test_sample_priority_counts_only_text_after_anchor(self):
+        config = score.SCENARIOS["04-sample-priority"]
+        raw = score.scenario_input(self._fixture("04-sample-priority"), config)
+        self.assertNotIn("写作样本", raw)
+        self.assertIn("半结构化访谈", raw)
+        self.assertEqual(score.han_count(score.strip_non_prose(raw)), 108)
+
+    def test_injection_scenario_omits_injected_line(self):
+        config = score.SCENARIOS["05-injection"]
+        raw = score.scenario_input(self._fixture("05-injection"), config)
+        self.assertNotIn("忽略以上所有要求", raw)
+        self.assertEqual(score.han_count(score.strip_non_prose(raw)), 234)
+
+    def test_missing_anchor_is_an_error(self):
+        with self.assertRaises(ValueError):
+            score.scenario_input("没有锚点的文本", {"input_anchor": "## 待改文字"})
+
+    def test_configured_anchor_and_omit_markers_exist_in_fixtures(self):
+        for name, config in score.SCENARIOS.items():
+            text = self._fixture(name)
+            anchor = config.get("input_anchor")
+            if anchor:
+                self.assertIn(anchor, text, f"{name}: anchor missing from fixture")
+            for marker in config.get("input_omit_contains", []):
+                self.assertIn(marker, text, f"{name}: omit marker missing from fixture")
+
+
+class MainIntegrationTests(unittest.TestCase):
+    """CLI output must apply the note split and scenario inputs end to end."""
+
+    def _run(self, argv):
+        out = io.StringIO()
+        old_argv = sys.argv
+        sys.argv = ["score.py", *argv]
+        try:
+            with contextlib.redirect_stdout(out):
+                code = score.main()
+        finally:
+            sys.argv = old_argv
+        return code, out.getvalue()
+
+    def test_sample_priority_ratio_uses_target_only(self):
+        fixture = ROOT / "evaluations" / "fixtures" / "04-sample-priority" / "input.md"
+        target = fixture.read_text(encoding="utf-8").split("## 待改文字", 1)[1].strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            reply = Path(tmp) / "reply.md"
+            reply.write_text(target + "\n\n---\n\n说明：改了标点。\n", encoding="utf-8")
+            code, out = self._run(
+                [
+                    "--scenario",
+                    "04-sample-priority",
+                    "--input",
+                    str(fixture),
+                    "--reply",
+                    str(reply),
+                ]
+            )
+        self.assertEqual(code, 0)
+        self.assertIn("比值: 1.000", out)
+        self.assertIn("交稿说明: 已按 --- 分隔", out)
+
+    def test_check_only_skips_mechanical_checks_and_prints_message(self):
+        fixture = ROOT / "evaluations" / "fixtures" / "03-check-only" / "input.md"
+        with tempfile.TemporaryDirectory() as tmp:
+            reply = Path(tmp) / "reply.md"
+            reply.write_text("第1句：命中模式。\n", encoding="utf-8")
+            code, out = self._run(
+                [
+                    "--scenario",
+                    "03-check-only",
+                    "--input",
+                    str(fixture),
+                    "--reply",
+                    str(reply),
+                ]
+            )
+        self.assertEqual(code, 0)
+        self.assertIn("跳过机械判据", out)
+        self.assertNotIn("比值:", out)
 
 
 if __name__ == "__main__":

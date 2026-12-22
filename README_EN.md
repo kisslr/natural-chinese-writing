@@ -16,12 +16,12 @@ The goal is not passing an AI detector. The question it answers is simpler: does
 
 ## What it does
 
-- **Route by genre first**: academic prose, professional writing, and opinion pieces load different rules. Academic bans are not applied to unrelated genres.
-- **Protect substance and length**: facts, numbers, quotations, citations, and causal claims stay untouched. Rewritten text stays at roughly 92% or more of the original Chinese character count.
+- **Route by genre tier first**: rules have three layers (hard floor, genre defaults, sample/user override). Academic, general expository, and personal-expression tiers set their own punctuation, rhythm, and length defaults; academic bans are not applied to unrelated genres.
+- **Protect substance**: facts, numbers, quotations, citations, and causal claims stay untouched. The academic tier keeps rewritten text at roughly 92% or more of the original Chinese character count; other tiers have no fixed length floor.
 - **Two passes**: the first pass handles wording and punctuation, the second audits paragraph structure from an outline rather than the prose.
 - **Preserve the writer's voice**: when writing samples are supplied, six style dimensions are distilled first and override the skill's defaults.
 - **Consistency across long documents**: a term-and-claim table is kept in conversation so later sections do not drift from earlier ones.
-- **Literal scan before delivery**: dash, colon, signpost, and reversal counts are written down, including zeros; sentence lengths are recorded as a number sequence.
+- **Literal scan before delivery**: dash, colon, signpost, and reversal counts are written down, including zeros; for five or more sentences the length coefficient of variation is computed, with a soft hint below 0.30.
 
 ## Install
 
@@ -60,12 +60,12 @@ tests/
 ├── test_score.py             scorer unit tests
 └── test_consistency.py       cross-file wording consistency checks
 evaluations/
-├── forward-eval.md           seven forward-evaluation scenarios and rules
+├── forward-eval.md           ten forward-evaluation scenarios and rules
 ├── score.py                  mechanical scoring, standard library only
 ├── corpus-pilot-2026-12-21.md open-corpus pilot report (Wikipedia leads vs model output)
 ├── corpus-pilot-hc3-2026-12-21.md HC3-Chinese paired replication report
-├── fixtures/                 synthetic inputs, no real coursework
-└── runs/                     run records (2026-12-21 rerun); empty means not run
+├── fixtures/                 ten synthetic inputs, no real coursework
+└── runs/                     ten run records (2026-12-23 rerun); empty means not run
 ```
 
 ## Explicit non-goals

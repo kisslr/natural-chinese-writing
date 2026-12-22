@@ -6,9 +6,11 @@
 
 ### Added
 
+- `evaluations/fixtures/08-weekly-report/`、`09-reading-notes/`、`10-opinion-essay/`：新增通用说明档（周报）、个人表达档（读书笔记）、个人表达档（观点稿）三套跨体裁合成输入。
+- `tests/test_score.py` 与 `tests/test_consistency.py`：新增句长变异系数（CV）软提示、三层规则与文体档位、10 个场景配置与 fixtures 的测试。
 - `evaluations/corpus-pilot-hc3-2026-12-21.md`：HC3-Chinese 大规模配对复测报告（12,853 题、39,781 条回答；过滤子集人类 11,499 / ChatGPT 13,546 条，仅保留聚合统计）：句长 CV 中位 0.50 vs 0.29（配对 P(AI 更低)=0.827），顿号 5.11 vs 10.38/千字，句长三条件超额 5.7% vs 5.8%；冒号疑违规 7.0% vs 13.1%，ChatGPT 以句末/提示语冒号为主。
 - `evaluations/corpus-pilot-2026-12-21.md`：开放语料试点报告（中文维基百科 62 条导言与 30 对模型同题导言，仅保留聚合统计与标题）：新冒号规则在人类文本上疑违规 6.5%，旧口径会误伤约 67.7% 含冒号文档；AI 句长变异系数中位 0.22 vs 人类 0.45（AUC 0.90），顿号密度中位 40.5 vs 12.6/千字。
-- `evaluations/runs/` 七场行为评估记录（2026-12-21 第三轮复测 7/7 通过）：每场 `prompt.txt`、`input.md`、`input.sha256`、`reply.md`、`score.txt`、`verdict.md`；记录含三轮修订说明与观察项。
+- `evaluations/runs/` 十场行为评估记录（2026-12-23 第四轮复测 10/10 通过）：每场 `prompt.txt`、`input.md`、`input.sha256`、`reply.md`、`score.txt`、`verdict.md`；覆盖三档文体与十个场景，记录含修订说明与观察项。
 - `tests/test_score.py` 新增交稿说明切分、场景输入截取与剔除、场景开关和 CLI 集成测试；`tests/test_consistency.py` 新增交稿说明与三问口径的跨文件断言。
 - `tests/test_validate_skill.py`：用 unittest 覆盖校验器的结构解析、示例标点检查、frontmatter 解析与仓库整体校验。
 - `CONTRIBUTING.md`：改规则要同步三处、示例必须自己过关、CI 拦截清单。
@@ -25,6 +27,14 @@
 
 ### Changed
 
+- `SKILL.md` 重构为三层规则（硬底线 / 文体默认 / 样本与用户覆盖）与三档文体（学术严格档、通用说明档、个人表达档）：标点、句长、列表与篇幅下限按档位取值，学术严格档的零破折号、零感叹号、严格冒号和九成二保量不再套到所有文体。
+- `SKILL.md` 句长扫描改为 CV 软提示：句子满五句时计算变异系数（标准差÷均值），低于 0.30 提示检查，不设均值标准，不按每千字配额，样本节奏均匀时以样本为准。
+- `SKILL.md` 样本优先改为「最显眼的两三条里能自然迁移的至少落两条，不硬塞」；样本常用破折号或感叹号时按样本习惯用；三问上限改为按问题组计（同一主题的追问算一组），不再按问号数量机械卡。
+- `SKILL.md` 禁翻案腔收窄为稻草人式翻案与反复套用；三项排比只在连续堆叠时打破；噪声预算去掉每千字 2–3 处配额。
+- `patterns.md` 同步分档标点规则，新增「顿号串」候选信号，并更新样本优先与稻草人条目。
+- `evaluations/score.py` 增加 `genre_label` / `strict_punctuation`，场景一、六按学术严格档判标点与保量；场景五、八、九、十只报标点与篇幅供参考；`sentence_profile/band/rhythm_hits/short_run_hits` 由 `sentence_lengths` 与 `length_variation` 替代。
+- `evaluations/forward-eval.md` 扩到 10 个场景，更新分工、场景八/九/十判据、失败类型（新增「文体错配」）与记录结构。
+- `README.md`、`README_EN.md`、`CONTRIBUTING.md`、`evaluations/runs/README.md` 同步三层规则、十套 fixtures 与十场运行记录。
 - `SKILL.md` 冒号规则收窄为三类允许位置，并明确禁止提示语冒号、行末冒号与三字以内短判断冒号；`patterns.md` 增补「提示语冒号与行末冒号」信号，`forward-eval.md`、`score.py`、`CONTRIBUTING.md` 同步。
 - `SKILL.md`「样本」与交稿扫描强化样本优先：六维假设在内部逐条写出，挑最显眼的三条要求改稿真的出现；样本用破折号改稿照用，样本偏口语就改掉公文腔；`patterns.md` 增补「样本优先」条目，`forward-eval.md` 场景四判据同步。
 - 依据外部语料与评测研究调整规则：约 520 万字、5 个模型的中文语料显示，总冒号密度在人机之间重叠，只有提示语冒号（约 3.8 倍）和行末引清单的冒号（约 9.4 倍）稳定偏高；ACL 2025 Findings 532 表明隐式风格模仿较难，需把风格特征显式写出来并核对。
@@ -48,6 +58,7 @@
 
 ### Removed
 
+- 删除旧的句长三条件（连续四句同五字区间、相邻差不超过 4、连续四句每句三个以上逗号分句）、连续四句不足八字合并规则与每千字最多处理一处的配额。
 - `SKILL.md` 的「示例」小节（示例统一放在 `references/patterns.md` 第五节）。
 
 ### Fixed

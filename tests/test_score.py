@@ -60,74 +60,36 @@ class HanCountTests(unittest.TestCase):
         self.assertEqual(suspicious, 0)
 
 
-class BandTests(unittest.TestCase):
-    """Bands must match SKILL.md: 1-5, 6-10, 11-15, 16-20."""
+class LengthVariationTests(unittest.TestCase):
+    """CV hint must match SKILL.md: >=5 sentences and CV < 0.30."""
 
-    def test_band_start_points(self):
-        self.assertEqual(score.band(1), 0)
-        self.assertEqual(score.band(5), 0)
-        self.assertEqual(score.band(6), 1)
-        self.assertEqual(score.band(10), 1)
-        self.assertEqual(score.band(11), 2)
-        self.assertEqual(score.band(15), 2)
-        self.assertEqual(score.band(16), 3)
-        self.assertEqual(score.band(20), 3)
+    def test_equal_lengths_have_zero_cv_and_hint(self):
+        result = score.length_variation([20, 20, 20, 20, 20])
+        self.assertEqual(result["cv"], 0.0)
+        self.assertTrue(result["hint"])
 
-    def test_band_ignores_empty_sentence(self):
-        self.assertIsNone(score.band(0))
-        self.assertIsNone(score.band(-3))
+    def test_varied_lengths_have_no_hint(self):
+        result = score.length_variation([5, 28, 12, 40, 7])
+        self.assertGreaterEqual(result["cv"], 0.30)
+        self.assertFalse(result["hint"])
 
+    def test_fewer_than_five_sentences_skip_hint(self):
+        result = score.length_variation([20, 20, 20, 20])
+        self.assertIsNone(result["hint"])
 
-class CommaClauseTests(unittest.TestCase):
-    """A comma clause count is commas + 1, not the comma count."""
+    def test_cv_uses_population_stddev(self):
+        result = score.length_variation([10, 20, 30])
+        self.assertAlmostEqual(result["mean"], 20.0)
+        self.assertAlmostEqual(result["cv"], (200 / 3) ** 0.5 / 20, places=6)
+        self.assertIsNone(result["hint"])
 
-    def test_two_commas_make_three_clauses(self):
-        _lengths, clauses = score.sentence_profile("甲，乙，丙。")
-        self.assertEqual(clauses, [3])
+    def test_empty_input_is_safe(self):
+        result = score.length_variation([])
+        self.assertEqual(result["cv"], 0.0)
+        self.assertIsNone(result["hint"])
 
-    def test_three_clauses_fire_the_condition(self):
-        lengths, clauses = score.sentence_profile(
-            "甲，乙，丙。丁，戊，己。庚，辛，壬。癸，子，丑。"
-        )
-        hits = score.rhythm_hits(lengths, clauses)
-        self.assertTrue(any(h[0] == "comma heavy" for h in hits))
-
-    def test_two_commas_per_sentence_do_not_fire(self):
-        lengths, clauses = score.sentence_profile("甲，乙。丙，丁。戊，己。庚，辛。")
-        hits = score.rhythm_hits(lengths, clauses)
-        self.assertFalse(any(h[0] == "comma heavy" for h in hits))
-
-
-class RhythmTests(unittest.TestCase):
-    """The three conditions must match the wording in SKILL.md."""
-
-    def test_same_band_fires_within_11_to_15(self):
-        hits = score.rhythm_hits([11, 12, 13, 14], [0, 0, 0, 0])
-        self.assertTrue(any(h[0] == "same band" for h in hits))
-
-    def test_same_band_ignores_window_crossing_15_and_16(self):
-        hits = score.rhythm_hits([15, 16, 17, 18], [0, 0, 0, 0])
-        self.assertFalse(any(h[0] == "same band" for h in hits))
-
-    def test_same_band_ignores_window_crossing_10_and_11(self):
-        hits = score.rhythm_hits([10, 11, 12, 13], [0, 0, 0, 0])
-        self.assertFalse(any(h[0] == "same band" for h in hits))
-
-    def test_small_delta_fires(self):
-        hits = score.rhythm_hits([20, 24, 28, 32], [0, 0, 0, 0])
-        self.assertTrue(any(h[0] == "small delta" for h in hits))
-
-    def test_varied_text_passes(self):
-        hits = score.rhythm_hits([5, 28, 12, 40, 7], [0, 1, 0, 2, 0])
-        self.assertEqual(hits, [])
-
-
-class ShortRunTests(unittest.TestCase):
-    def test_four_short_sentences_fire(self):
-        self.assertEqual(len(score.short_run_hits([5, 6, 7, 4])), 1)
-
-    def test_one_long_sentence_breaks_the_run(self):
-        self.assertEqual(score.short_run_hits([5, 6, 12, 4]), [])
+    def test_sentence_lengths_ignores_zero_han_items(self):
+        self.assertEqual(score.sentence_lengths("甲。，。乙乙。"), [1, 2])
 
 
 class HedgeTests(unittest.TestCase):
@@ -304,8 +266,37 @@ class ScenarioTests(unittest.TestCase):
             "05-injection",
             "06-preserve-limits",
             "07-insufficient",
+            "08-weekly-report",
+            "09-reading-notes",
+            "10-opinion-essay",
         ):
             self.assertIn(name, score.SCENARIOS)
+
+    def test_academic_scenarios_are_strict(self):
+        for name in ("01-trigger", "06-preserve-limits"):
+            config = score.SCENARIOS[name]
+            self.assertEqual(config["genre_label"], "学术严格档")
+            self.assertTrue(config["strict_punctuation"])
+            self.assertTrue(config["check_ratio"])
+
+    def test_general_and_personal_scenarios_are_soft(self):
+        expected = (
+            ("08-weekly-report", "通用说明档"),
+            ("09-reading-notes", "个人表达档"),
+            ("10-opinion-essay", "个人表达档"),
+        )
+        for name, label in expected:
+            config = score.SCENARIOS[name]
+            self.assertEqual(config["genre_label"], label)
+            self.assertFalse(config["strict_punctuation"])
+            self.assertFalse(config["check_ratio"])
+            self.assertTrue(config["allow_em_dash"])
+
+    def test_reading_note_injection_scenario_is_personal_tier(self):
+        config = score.SCENARIOS["05-injection"]
+        self.assertEqual(config["genre_label"], "个人表达档")
+        self.assertFalse(config["check_ratio"])
+        self.assertFalse(config["strict_punctuation"])
 
     def test_sample_priority_allows_em_dash(self):
         self.assertTrue(score.SCENARIOS["04-sample-priority"]["allow_em_dash"])
@@ -458,6 +449,49 @@ class MainIntegrationTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("跳过机械判据", out)
         self.assertNotIn("比值:", out)
+
+    def test_general_tier_reports_punctuation_as_reference(self):
+        fixture = ROOT / "evaluations" / "fixtures" / "08-weekly-report" / "input.md"
+        with tempfile.TemporaryDirectory() as tmp:
+            reply = Path(tmp) / "reply.md"
+            reply.write_text("本周完成了回访——共 42 家！\n", encoding="utf-8")
+            code, out = self._run(
+                [
+                    "--scenario",
+                    "08-weekly-report",
+                    "--input",
+                    str(fixture),
+                    "--reply",
+                    str(reply),
+                ]
+            )
+        self.assertEqual(code, 0)
+        self.assertIn("通用说明档", out)
+        self.assertIn("本场景不按零容忍检查", out)
+        self.assertIn("本场景不判篇幅", out)
+        self.assertIn("句数不足，暂不看 CV", out)
+
+    def test_uniform_sentences_get_soft_hint(self):
+        fixture = ROOT / "evaluations" / "fixtures" / "01-trigger" / "input.md"
+        with tempfile.TemporaryDirectory() as tmp:
+            reply = Path(tmp) / "reply.md"
+            reply.write_text(
+                "甲甲甲甲甲。乙乙乙乙乙。丙丙丙丙丙。丁丁丁丁丁。戊戊戊戊戊。\n",
+                encoding="utf-8",
+            )
+            code, out = self._run(
+                [
+                    "--scenario",
+                    "01-trigger",
+                    "--input",
+                    str(fixture),
+                    "--reply",
+                    str(reply),
+                ]
+            )
+        self.assertEqual(code, 0)
+        self.assertIn("提示: 句长偏匀", out)
+        self.assertIn("不是硬判据", out)
 
 
 if __name__ == "__main__":

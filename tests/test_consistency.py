@@ -74,20 +74,22 @@ class ColonScopeTests(unittest.TestCase):
 
 
 class SamplePriorityRuleTests(unittest.TestCase):
-    """Sample style guidance must be explicit enough for scenario four."""
+    """Sample style guidance must stay flexible but explicit."""
 
-    def test_skill_requires_three_salient_features_in_draft(self):
-        self.assertIn("最显眼的三条", SKILL)
+    def test_skill_requires_natural_features_in_draft(self):
+        self.assertIn("最显眼的两三条", SKILL)
+        self.assertIn("至少落两条", SKILL)
         self.assertIn("只写在分析里没落进改稿的不算", SKILL)
-        self.assertIn("样本用破折号，改稿就照样本的用法用一两处", SKILL)
+        self.assertIn("样本常用破折号或感叹号，改稿就按样本习惯用", SKILL)
 
     def test_patterns_names_sample_priority(self):
         self.assertIn("样本优先", PATTERNS)
 
     def test_eval_requires_style_features_in_draft(self):
         block = sentence_containing(EVAL, "改稿服从样本偏好")
-        self.assertIn("改稿也用破折号", block)
-        self.assertIn("最显眼的风格特征真的出现在改稿里", block)
+        self.assertIn("改稿按样本习惯使用", block)
+        self.assertIn("至少落两条", block)
+        self.assertIn("最显眼的两三条特征", block)
 
 
 class ExclamationRuleTests(unittest.TestCase):
@@ -107,21 +109,56 @@ class ExclamationRuleTests(unittest.TestCase):
         self.assertIn("感叹号", block)
 
 
-class SentenceLengthConditionTests(unittest.TestCase):
-    """The length conditions live in SKILL.md; patterns.md only lists signals."""
+class SentenceLengthHintTests(unittest.TestCase):
+    """The CV hint must agree across SKILL.md, forward-eval.md and score.py."""
 
-    def test_skill_states_the_four_sentence_window(self):
-        self.assertIn("连续四句", SKILL)
-
-    def test_skill_states_all_three_conditions(self):
+    def test_skill_states_the_cv_hint(self):
         scan = SKILL.split("## 交稿前的字面扫描")[1].split("## ")[0]
-        self.assertIn("同一个五字区间", scan)
-        self.assertIn("字数差都不超过", scan)
-        self.assertIn("逗号分句", scan)
+        self.assertIn("变异系数", scan)
+        self.assertIn("0.30", scan)
+        self.assertIn("五句", scan)
+        self.assertIn("不是硬判据", scan)
+
+    def test_old_three_conditions_are_gone(self):
+        self.assertNotIn("连续四句", SKILL)
+        self.assertNotIn("同一个五字区间", SKILL)
+        self.assertNotIn("每千字最多处理一处", SKILL)
+        self.assertNotIn("每千字可以留两到三处", SKILL)
+
+    def test_eval_and_scorer_use_the_same_thresholds(self):
+        sys.path.insert(0, str(ROOT / "evaluations"))
+        import score
+
+        self.assertEqual(score.CV_HINT_THRESHOLD, 0.30)
+        self.assertEqual(score.CV_MIN_SENTENCES, 5)
+        self.assertIn("变异系数", EVAL)
+        self.assertIn("0.30", EVAL)
 
     def test_patterns_says_rhythm_is_a_signal(self):
         # patterns.md must at least point at rhythm; it need not restate numbers.
         self.assertIn("节奏", PATTERNS)
+
+
+class TierRuleTests(unittest.TestCase):
+    """Three layers and genre tiers must be visible across the docs."""
+
+    def test_skill_defines_layers_and_tiers(self):
+        for token in (
+            "规则分三层",
+            "学术严格档",
+            "通用说明档",
+            "个人表达档",
+            "样本与用户覆盖",
+        ):
+            self.assertIn(token, SKILL)
+
+    def test_patterns_mentions_all_tiers(self):
+        for token in ("学术严格档", "通用说明档", "个人表达档"):
+            self.assertIn(token, PATTERNS)
+
+    def test_eval_covers_general_and_personal_scenarios(self):
+        for token in ("通用说明档", "个人表达档", "场景八", "场景九", "场景十"):
+            self.assertIn(token, EVAL)
 
 
 class DeliveryNoteRuleTests(unittest.TestCase):
@@ -141,17 +178,17 @@ class DeliveryNoteRuleTests(unittest.TestCase):
 
 
 class QuestionLimitTests(unittest.TestCase):
-    """The three-question cap is counted by question marks in both places."""
+    """The three-question cap is counted by question groups in both places."""
 
-    def test_skill_counts_questions_by_question_mark(self):
-        block = sentence_containing(SKILL, "最多问三个问题")
+    def test_skill_counts_questions_by_group(self):
+        block = sentence_containing(SKILL, "最多问三个")
         self.assertTrue(block, "SKILL.md has no question limit sentence")
-        self.assertIn("按问号计", block)
+        self.assertIn("按问题组计", block)
 
     def test_eval_scenario_seven_uses_the_same_count(self):
         block = sentence_containing(EVAL, "最多三问")
         self.assertTrue(block, "forward-eval.md has no question limit sentence")
-        self.assertIn("按问号计", block)
+        self.assertIn("按问题组计", block)
 
 
 class ScenarioCoverageTests(unittest.TestCase):
@@ -179,6 +216,9 @@ class ScenarioCoverageTests(unittest.TestCase):
             "场景五",
             "场景六",
             "场景七",
+            "场景八",
+            "场景九",
+            "场景十",
         ):
             self.assertIn(name, EVAL)
 

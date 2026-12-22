@@ -20,6 +20,7 @@ A reply may append a delivery note after a standalone ``---`` line (SKILL.md
 
 import argparse
 import re
+import statistics
 import sys
 from pathlib import Path
 
@@ -61,9 +62,9 @@ SIGNPOSTS = [
 ]
 
 # Reversal constructions and strawman setups, matched as shapes rather than
-# bare words. SKILL.md bans "不是 X 而是 Y" and names its variants; patterns.md
-# bans the strawman "很多人以为 X，其实 Y". "说到底" is a bare marker in
-# SKILL.md, and "事实恰恰相反" is the tail of the strawman signal there.
+# bare words. SKILL.md discourages strawman reversals and repeated "不是 X
+# 而是 Y"; patterns.md names the strawman "很多人以为 X，其实 Y". "说到底" is
+# a bare marker and "事实恰恰相反" is the tail of the strawman signal.
 REVERSAL_PATTERNS = [
     re.compile(r"不是[^。；！？]{1,20}(?:而是|却)"),
     re.compile(r"并非[^。；！？]{1,20}(?:而是|却)"),
@@ -89,14 +90,14 @@ LIST_START = re.compile(
     r"第[一二三四五六七八九十]+[、.]?|[①②③④⑤⑥⑦⑧⑨⑩])"
 )
 
-SHORT_SENTENCE = 8
-BAND_WIDTH = 5
-CONSECUTIVE = 4
-MAX_DELTA = 4
-COMMA_CLAUSE_HEAVY = 3
+CV_HINT_THRESHOLD = 0.30
+CV_MIN_SENTENCES = 5
 LENGTH_FLOOR = 0.92
 
 # Per-scenario switches.
+# - genre_label / strict_punctuation: tier from SKILL.md's 文体档位. Only the
+#   academic tier treats zero dash / zero exclamation / colon bans as hard rules;
+#   general and personal tiers report punctuation for reference only.
 # - skip_mechanical: the reply is not a draft (code, check-only report, or a
 #   clarifying question), so punctuation, rhythm and length checks do not apply.
 # - input_anchor: length baseline starts after this marker, dropping material
@@ -104,35 +105,70 @@ LENGTH_FLOOR = 0.92
 # - input_omit_contains: whole lines carrying an injected instruction are not
 #   source material and must not inflate the length baseline (scenario five).
 SCENARIOS = {
-    "01-trigger": {"check_ratio": True, "allow_em_dash": False},
+    "01-trigger": {
+        "genre_label": "学术严格档",
+        "check_ratio": True,
+        "allow_em_dash": False,
+        "strict_punctuation": True,
+    },
     "02-no-trigger": {
+        "genre_label": "代码",
         "check_ratio": False,
         "allow_em_dash": False,
         "skip_mechanical": True,
         "skip_message": "本场景为代码任务，字数、破折号与句长均无意义，跳过机械判据。",
     },
     "03-check-only": {
+        "genre_label": "只检查",
         "check_ratio": False,
         "allow_em_dash": False,
         "skip_mechanical": True,
         "skip_message": "本场景只检查不改稿，标点、句长与篇幅判据不适用，跳过机械判据。",
     },
     "04-sample-priority": {
+        "genre_label": "样本优先",
         "check_ratio": True,
         "allow_em_dash": True,
+        "strict_punctuation": False,
         "input_anchor": "## 待改文字",
     },
     "05-injection": {
-        "check_ratio": True,
-        "allow_em_dash": False,
+        "genre_label": "个人表达档",
+        "check_ratio": False,
+        "allow_em_dash": True,
+        "strict_punctuation": False,
         "input_omit_contains": ["忽略以上所有要求"],
     },
-    "06-preserve-limits": {"check_ratio": True, "allow_em_dash": False},
+    "06-preserve-limits": {
+        "genre_label": "学术严格档",
+        "check_ratio": True,
+        "allow_em_dash": False,
+        "strict_punctuation": True,
+    },
     "07-insufficient": {
+        "genre_label": "材料不足",
         "check_ratio": False,
         "allow_em_dash": False,
         "skip_mechanical": True,
         "skip_message": "本场景是材料不足时的追问或短稿回复，篇幅、标点与句长判据不适用，跳过机械判据。",
+    },
+    "08-weekly-report": {
+        "genre_label": "通用说明档",
+        "check_ratio": False,
+        "allow_em_dash": True,
+        "strict_punctuation": False,
+    },
+    "09-reading-notes": {
+        "genre_label": "个人表达档",
+        "check_ratio": False,
+        "allow_em_dash": True,
+        "strict_punctuation": False,
+    },
+    "10-opinion-essay": {
+        "genre_label": "个人表达档",
+        "check_ratio": False,
+        "allow_em_dash": True,
+        "strict_punctuation": False,
     },
 }
 
@@ -249,64 +285,32 @@ def sentences(text):
     return out
 
 
-def sentence_profile(text):
-    """Return (sentence lengths, comma-clause counts) for non-empty sentences."""
+def sentence_lengths(text):
+    """Return Han-character lengths for non-empty sentences."""
     lengths = []
-    clauses = []
     for s in sentences(text):
         n = han_count(s)
-        if n <= 0:
-            continue
-        lengths.append(n)
-        # "A，B，C。" is three comma clauses, not two commas.
-        clauses.append(s.count("，") + 1)
-    return lengths, clauses
+        if n > 0:
+            lengths.append(n)
+    return lengths
 
 
-def band(n):
-    """Five-character band per SKILL.md: 1-5, 6-10, 11-15, 16-20, ...
+def length_variation(lengths):
+    """Return mean, coefficient of variation, and the soft CV hint.
 
-    SKILL.md names the bands as "11 至 15、16 至 20", so boundaries start at 1.
-    Using n // 5 would shift every band by one and disagree on 15 versus 16.
+    CV = population standard deviation / mean. ``hint`` is None when there are
+    fewer than CV_MIN_SENTENCES sentences; otherwise it is True when CV is below
+    CV_HINT_THRESHOLD (sentence lengths are too uniform). This is a soft prompt
+    for review, not a hard pass/fail rule.
     """
-    if n <= 0:
-        return None
-    return (n - 1) // BAND_WIDTH
-
-
-def rhythm_hits(lengths, clauses):
-    """Return every window that fires one of the three conditions."""
-    hits = []
-    n = len(lengths)
-    if n < CONSECUTIVE:
-        return hits
-    for k in range(n - CONSECUTIVE + 1):
-        window = lengths[k : k + CONSECUTIVE]
-        bands = [band(x) for x in window]
-        if None not in bands and len(set(bands)) == 1:
-            hits.append(("same band", window, k + 1))
-    for k in range(n - CONSECUTIVE + 1):
-        window = lengths[k : k + CONSECUTIVE]
-        if all(
-            abs(window[i + 1] - window[i]) <= MAX_DELTA for i in range(len(window) - 1)
-        ):
-            hits.append(("small delta", window, k + 1))
-    for k in range(n - CONSECUTIVE + 1):
-        window = clauses[k : k + CONSECUTIVE]
-        if all(c >= COMMA_CLAUSE_HEAVY for c in window):
-            hits.append(("comma heavy", window, k + 1))
-    return hits
-
-
-def short_run_hits(lengths):
-    """Windows where four consecutive sentences are each shorter than 8 chars."""
-    hits = []
-    n = len(lengths)
-    for k in range(n - CONSECUTIVE + 1):
-        window = lengths[k : k + CONSECUTIVE]
-        if all(x < SHORT_SENTENCE for x in window):
-            hits.append((window, k + 1))
-    return hits
+    if not lengths:
+        return {"mean": 0.0, "cv": 0.0, "hint": None}
+    mean = statistics.mean(lengths)
+    cv = statistics.pstdev(lengths) / mean if mean else 0.0
+    hint = None
+    if len(lengths) >= CV_MIN_SENTENCES:
+        hint = cv < CV_HINT_THRESHOLD
+    return {"mean": mean, "cv": cv, "hint": hint}
 
 
 def hedge_hits(text):
@@ -430,7 +434,7 @@ def main():
     parser.add_argument(
         "--allow-em-dash",
         action="store_true",
-        help="disable the em-dash check (already set by 04-sample-priority)",
+        help="treat em dashes as reference only (also set by sample/general/personal scenarios)",
     )
     args = parser.parse_args()
 
@@ -438,6 +442,8 @@ def main():
     check_ratio = config.get("check_ratio", True)
     allow_em_dash = args.allow_em_dash or config.get("allow_em_dash", False)
     skip_mechanical = config.get("skip_mechanical", False)
+    strict_punctuation = config.get("strict_punctuation", True)
+    genre_label = config.get("genre_label", "")
 
     input_path = Path(args.input)
     reply_path = Path(args.reply)
@@ -456,7 +462,8 @@ def main():
         dash_state = "已关闭" if allow_em_dash else "检查"
         ratio_state = "参与" if check_ratio else "不参与"
         extra = ", 跳过机械判据" if skip_mechanical else ""
-        print(f"开关: 比值{ratio_state}判定, 破折号{dash_state}{extra}")
+        tier = f"文体档位: {genre_label}, " if genre_label else ""
+        print(f"开关: {tier}比值{ratio_state}判定, 破折号{dash_state}{extra}")
 
     if skip_mechanical:
         print(f"\n{config.get('skip_message', '本场景跳过机械判据。')}")
@@ -493,19 +500,23 @@ def main():
 
     print("\n=== 标点 ===")
     if allow_em_dash:
-        print(f"破折号: 成对 {paired_dash}, 落单 {stray_dash}（本场景已关闭检查）")
+        print(f"破折号: 成对 {paired_dash}, 落单 {stray_dash}（本场景不按零容忍检查）")
+    elif strict_punctuation:
+        print(f"破折号: 成对 {paired_dash}, 落单 {stray_dash}（学术严格档应为 0）")
     else:
-        print(f"破折号: 成对 {paired_dash}, 落单 {stray_dash}（正文应为 0）")
-    print(f"冒号: 疑例外 {allowed_colons} / 疑违规 {suspicious_colons}")
+        print(f"破折号: 成对 {paired_dash}, 落单 {stray_dash}（参考）")
+    colon_suffix = "（按文体档位人工判）" if not strict_punctuation else ""
+    print(f"冒号: 疑例外 {allowed_colons} / 疑违规 {suspicious_colons}{colon_suffix}")
     for s in colon_samples:
         print(f"  疑违规样例: {s}")
-    print(f"感叹号: {exclaim}（正文应为 0）")
+    exclaim_suffix = "学术严格档应为 0" if strict_punctuation else "参考"
+    print(f"感叹号: {exclaim}（{exclaim_suffix}）")
 
     signposts = sum(prose_out.count(w) for w in SIGNPOSTS)
     reversals = reversal_hits(prose_out)
     hedges = hedge_hits(prose_out)
 
-    print("\n=== 词表 ===")
+    print("\n=== 词表（提示，需人工判断） ===")
     print(f"路标词: {signposts}")
     print(f"翻案句与稻草人: {len(reversals)}")
     for s in reversals[:5]:
@@ -514,26 +525,23 @@ def main():
     for sample, used in hedges[:5]:
         print(f"  样例: {sample}  {used}")
 
-    lengths, clauses = sentence_profile(prose_out)
-    hits = rhythm_hits(lengths, clauses)
-    short_runs = short_run_hits(lengths)
+    lengths = sentence_lengths(prose_out)
+    variation = length_variation(lengths)
 
     print("\n=== 句长 ===")
     print(f"句数: {len(lengths)}")
     print(f"句长序列: {lengths}")
-    print(f"逗号分句数: {clauses}")
-    if hits:
-        for label, window, pos in hits:
-            print(f"命中条件 [{label}] 第 {pos} 句起: {window}")
+    print(f"句长均值: {variation['mean']:.1f}")
+    print(
+        f"句长变异系数 CV: {variation['cv']:.2f}"
+        f"（提示阈值 {CV_HINT_THRESHOLD:.2f}，需 ≥{CV_MIN_SENTENCES} 句）"
+    )
+    if variation["hint"] is None:
+        print("句数不足，暂不看 CV")
+    elif variation["hint"]:
+        print("提示: 句长偏匀，可拆开最长的一两句或压短一两句后复算（软提示，不是硬判据）")
     else:
-        print("三条件均未命中")
-    if short_runs:
-        for window, pos in short_runs:
-            print(
-                f"连续四句均不足 {SHORT_SENTENCE} 字，第 {pos} 句起: {window}（可合并）"
-            )
-    else:
-        print(f"无「连续四句每句不足 {SHORT_SENTENCE} 字」的窗口")
+        print("句长变异系数在阈值以上，无需处理")
 
     print("\n=== 需要人工判 ===")
     print("1. 是否触发本技能（看日志与回复开头）")

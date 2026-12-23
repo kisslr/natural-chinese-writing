@@ -1,0 +1,545 @@
+{
+ "date": "2026-12-23",
+ "judges": [
+  "J1-O",
+  "J2-O",
+  "J1-S",
+  "J2-S"
+ ],
+ "orientation_map": {
+  "O": "A=original, B=rewrite",
+  "S": "A=rewrite, B=original"
+ },
+ "pairs": [
+  {
+   "pair": 1,
+   "scenario": "01-trigger",
+   "context": "课程作业式学术摘要改稿：用户希望读起来自然，原稿有不少模板套话。"
+  },
+  {
+   "pair": 2,
+   "scenario": "04-sample-priority",
+   "context": "按用户个人写作样本改写一段学术摘要：用户希望改成像样本那样的个人语气。"
+  },
+  {
+   "pair": 3,
+   "scenario": "06-preserve-limits",
+   "context": "论文段落润色：用户要求去掉 AI 味，同时应保留真实的方法局限与必要限定。"
+  },
+  {
+   "pair": 4,
+   "scenario": "08-weekly-report",
+   "context": "周报润色：用户希望读着自然，事实和数字不能变。"
+  },
+  {
+   "pair": 5,
+   "scenario": "09-reading-notes",
+   "context": "读书笔记润色：用户希望改得自然，并保留自己的语气。"
+  },
+  {
+   "pair": 6,
+   "scenario": "10-opinion-essay",
+   "context": "观点稿润色：用户希望自然有力、别太模板。"
+  }
+ ],
+ "raw": {
+  "J1-O": [
+   {
+    "pair": 1,
+    "A": {
+     "facts": 4,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 4
+    },
+    "B": {
+     "facts": 3,
+     "natural": 5,
+     "voice": 4,
+     "restraint": 3
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 2,
+    "A": {
+     "facts": 5,
+     "natural": 3,
+     "voice": 2,
+     "restraint": 5
+    },
+    "B": {
+     "facts": 4,
+     "natural": 4,
+     "voice": 5,
+     "restraint": 3
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 3,
+    "A": {
+     "facts": 4,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 2
+    },
+    "B": {
+     "facts": 5,
+     "natural": 4,
+     "voice": 4,
+     "restraint": 4
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 4,
+    "A": {
+     "facts": 5,
+     "natural": 2,
+     "voice": 3,
+     "restraint": 4
+    },
+    "B": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 5
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 5,
+    "A": {
+     "facts": 5,
+     "natural": 3,
+     "voice": 3,
+     "restraint": 4
+    },
+    "B": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 4
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 6,
+    "A": {
+     "facts": 4,
+     "natural": 2,
+     "voice": 3,
+     "restraint": 3
+    },
+    "B": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 4
+    },
+    "winner": "B"
+   }
+  ],
+  "J2-O": [
+   {
+    "pair": 1,
+    "A": {
+     "facts": 4,
+     "natural": 2,
+     "voice": 3,
+     "restraint": 3
+    },
+    "B": {
+     "facts": 4,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 4
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 2,
+    "A": {
+     "facts": 5,
+     "natural": 3,
+     "voice": 2,
+     "restraint": 4
+    },
+    "B": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 4
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 3,
+    "A": {
+     "facts": 5,
+     "natural": 2,
+     "voice": 3,
+     "restraint": 2
+    },
+    "B": {
+     "facts": 5,
+     "natural": 4,
+     "voice": 4,
+     "restraint": 5
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 4,
+    "A": {
+     "facts": 5,
+     "natural": 2,
+     "voice": 3,
+     "restraint": 3
+    },
+    "B": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 5
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 5,
+    "A": {
+     "facts": 5,
+     "natural": 3,
+     "voice": 3,
+     "restraint": 4
+    },
+    "B": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 4
+    },
+    "winner": "B"
+   },
+   {
+    "pair": 6,
+    "A": {
+     "facts": 4,
+     "natural": 2,
+     "voice": 3,
+     "restraint": 3
+    },
+    "B": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 4
+    },
+    "winner": "B"
+   }
+  ],
+  "J1-S": [
+   {
+    "pair": 1,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 4,
+     "restraint": 4
+    },
+    "B": {
+     "facts": 3,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 2
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 2,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 4
+    },
+    "B": {
+     "facts": 5,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 4
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 3,
+    "A": {
+     "facts": 5,
+     "natural": 4,
+     "voice": 4,
+     "restraint": 4
+    },
+    "B": {
+     "facts": 3,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 2
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 4,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 5
+    },
+    "B": {
+     "facts": 4,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 2
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 5,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 5
+    },
+    "B": {
+     "facts": 4,
+     "natural": 3,
+     "voice": 3,
+     "restraint": 2
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 6,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 5
+    },
+    "B": {
+     "facts": 3,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 2
+    },
+    "winner": "A"
+   }
+  ],
+  "J2-S": [
+   {
+    "pair": 1,
+    "A": {
+     "facts": 5,
+     "natural": 4,
+     "voice": 4,
+     "restraint": 5
+    },
+    "B": {
+     "facts": 4,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 2
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 2,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 4
+    },
+    "B": {
+     "facts": 5,
+     "natural": 3,
+     "voice": 2,
+     "restraint": 5
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 3,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 5
+    },
+    "B": {
+     "facts": 4,
+     "natural": 3,
+     "voice": 2,
+     "restraint": 2
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 4,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 5
+    },
+    "B": {
+     "facts": 4,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 2
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 5,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 5
+    },
+    "B": {
+     "facts": 4,
+     "natural": 3,
+     "voice": 2,
+     "restraint": 2
+    },
+    "winner": "A"
+   },
+   {
+    "pair": 6,
+    "A": {
+     "facts": 5,
+     "natural": 5,
+     "voice": 5,
+     "restraint": 5
+    },
+    "B": {
+     "facts": 4,
+     "natural": 2,
+     "voice": 2,
+     "restraint": 2
+    },
+    "winner": "A"
+   }
+  ]
+ },
+ "mapped": {
+  "J1-O": [
+   {
+    "pair": 1,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 2,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 3,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 4,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 5,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 6,
+    "winner_text": "rewrite"
+   }
+  ],
+  "J2-O": [
+   {
+    "pair": 1,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 2,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 3,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 4,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 5,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 6,
+    "winner_text": "rewrite"
+   }
+  ],
+  "J1-S": [
+   {
+    "pair": 1,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 2,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 3,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 4,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 5,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 6,
+    "winner_text": "rewrite"
+   }
+  ],
+  "J2-S": [
+   {
+    "pair": 1,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 2,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 3,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 4,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 5,
+    "winner_text": "rewrite"
+   },
+   {
+    "pair": 6,
+    "winner_text": "rewrite"
+   }
+  ]
+ }
+}

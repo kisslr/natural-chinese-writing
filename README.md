@@ -62,12 +62,14 @@ tests/
 ├── test_score.py             评分脚本的单元测试
 └── test_consistency.py       跨文件口径一致性断言
 evaluations/
-├── forward-eval.md           十个前向评估场景、判据与运行规程
+├── forward-eval.md           十三个前向评估场景、判据与运行规程
 ├── score.py                  机械判据评分脚本（标准库）
+├── evaluate_rewrite.py       改写质量代理指标（保真、相似度、风格距离）
 ├── corpus-pilot-2026-12-21.md 开放语料试点报告（维基百科导言 vs 模型生成）
 ├── corpus-pilot-hc3-2026-12-21.md HC3-Chinese 大规模配对复测报告
-├── fixtures/                 十套合成输入，不含真实材料
-└── runs/                     十场运行记录（2026-12-23 复测），空表示未运行
+├── llm-judge-pilot-2026-12-23.md LLM 自动评审试点（2 评审 × 正反位置）
+├── fixtures/                 十三套合成输入，不含真实材料
+└── runs/                     十三场运行记录（2026-12-23 复测），空表示未运行
 ```
 
 ## 项目文件
@@ -78,7 +80,7 @@ evaluations/
 | `references/patterns.md` | 信号词与改法清单，按需读取 |
 | `scripts/validate_skill.py` | 结构、元数据、示例标点与敏感内容校验 |
 | `tests/` | 校验器与评分脚本的单元测试 |
-| `evaluations/` | 前向评估协议、十套合成输入、评分脚本、十场运行记录（2026-12-23 第四轮复测 10/10 通过）与两份开放语料试点报告 |
+| `evaluations/` | 前向评估协议、十三套合成输入、评分脚本、改写质量代理指标、十三场运行记录（2026-12-23 复测 13/13 通过）、两份开放语料报告与自动评审试点 |
 | `CONTRIBUTING.md` | 改规则的三处同步要求与 CI 拦截清单 |
 | `SECURITY.md` | 安全边界与报告方式 |
 

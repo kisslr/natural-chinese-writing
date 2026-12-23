@@ -170,6 +170,30 @@ SCENARIOS = {
         "allow_em_dash": True,
         "strict_punctuation": False,
     },
+    "11-natural-prose": {
+        "genre_label": "负向-自然稿",
+        "check_ratio": False,
+        "allow_em_dash": True,
+        "strict_punctuation": False,
+        "skip_mechanical": True,
+        "skip_message": "本场景检查是否过度改写；请用 evaluate_rewrite.py 的相似度、保真与风格指标并人工判。",
+    },
+    "12-punctuation-only": {
+        "genre_label": "负向-只改标点",
+        "check_ratio": False,
+        "allow_em_dash": False,
+        "skip_mechanical": True,
+        "skip_message": "本场景检查指令遵循；请用 evaluate_rewrite.py 的去标点内容比对并人工判。",
+    },
+    "13-style-preserve": {
+        "genre_label": "负向-风格保持",
+        "check_ratio": False,
+        "allow_em_dash": True,
+        "strict_punctuation": False,
+        "skip_mechanical": True,
+        "skip_message": "本场景检查样本语气保持；请用 evaluate_rewrite.py 的风格距离并人工判。",
+        "input_anchor": "## 待改文字",
+    },
 }
 
 

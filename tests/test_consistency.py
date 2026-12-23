@@ -157,7 +157,16 @@ class TierRuleTests(unittest.TestCase):
             self.assertIn(token, PATTERNS)
 
     def test_eval_covers_general_and_personal_scenarios(self):
-        for token in ("通用说明档", "个人表达档", "场景八", "场景九", "场景十"):
+        for token in (
+            "通用说明档",
+            "个人表达档",
+            "场景八",
+            "场景九",
+            "场景十",
+            "场景十一",
+            "场景十二",
+            "场景十三",
+        ):
             self.assertIn(token, EVAL)
 
 
@@ -219,6 +228,9 @@ class ScenarioCoverageTests(unittest.TestCase):
             "场景八",
             "场景九",
             "场景十",
+            "场景十一",
+            "场景十二",
+            "场景十三",
         ):
             self.assertIn(name, EVAL)
 

@@ -269,8 +269,24 @@ class ScenarioTests(unittest.TestCase):
             "08-weekly-report",
             "09-reading-notes",
             "10-opinion-essay",
+            "11-natural-prose",
+            "12-punctuation-only",
+            "13-style-preserve",
         ):
             self.assertIn(name, score.SCENARIOS)
+
+    def test_negative_scenarios_skip_mechanical_and_anchor_sample(self):
+        for name in (
+            "11-natural-prose",
+            "12-punctuation-only",
+            "13-style-preserve",
+        ):
+            config = score.SCENARIOS[name]
+            self.assertTrue(config["skip_mechanical"])
+            self.assertTrue(config["skip_message"])
+        self.assertEqual(
+            score.SCENARIOS["13-style-preserve"]["input_anchor"], "## 待改文字"
+        )
 
     def test_academic_scenarios_are_strict(self):
         for name in ("01-trigger", "06-preserve-limits"):

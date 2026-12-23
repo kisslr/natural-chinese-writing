@@ -60,12 +60,14 @@ tests/
 ├── test_score.py             scorer unit tests
 └── test_consistency.py       cross-file wording consistency checks
 evaluations/
-├── forward-eval.md           ten forward-evaluation scenarios and rules
+├── forward-eval.md           thirteen forward-evaluation scenarios and rules
 ├── score.py                  mechanical scoring, standard library only
+├── evaluate_rewrite.py       rewrite quality proxies (fidelity, similarity, style distance)
 ├── corpus-pilot-2026-12-21.md open-corpus pilot report (Wikipedia leads vs model output)
 ├── corpus-pilot-hc3-2026-12-21.md HC3-Chinese paired replication report
-├── fixtures/                 ten synthetic inputs, no real coursework
-└── runs/                     ten run records (2026-12-23 rerun); empty means not run
+├── llm-judge-pilot-2026-12-23.md LLM judge pilot (2 judges x swapped positions)
+├── fixtures/                 thirteen synthetic inputs, no real coursework
+└── runs/                     thirteen run records (2026-12-23 rerun); empty means not run
 ```
 
 ## Explicit non-goals

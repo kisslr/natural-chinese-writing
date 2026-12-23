@@ -6,20 +6,24 @@
 
 ### Added
 
+- `evaluations/evaluate_rewrite.py`：改写质量代理指标脚本（标准库）：数字/拉丁词/书名/限定词保真、全篇与去标点相似度、风格画像与样本风格距离，支持 `--scenario`、`--sample`、`--json`。
+- `evaluations/fixtures/11-natural-prose/`、`12-punctuation-only/`、`13-style-preserve/`：三套负向场景（自然稿不应过度改写、只改标点指令遵循、样本语气保持），`forward-eval.md` 扩到 13 个场景并新增「过度改写」失败类型。
+- `tests/test_evaluate_rewrite.py`：覆盖数字与书名提取、限定词提示、去标点内容一致、风格距离、fixtures 与 CLI 输出（全套共 117 个测试）。
 - `evaluations/fixtures/08-weekly-report/`、`09-reading-notes/`、`10-opinion-essay/`：新增通用说明档（周报）、个人表达档（读书笔记）、个人表达档（观点稿）三套跨体裁合成输入。
 - `tests/test_score.py` 与 `tests/test_consistency.py`：新增句长变异系数（CV）软提示、三层规则与文体档位、10 个场景配置与 fixtures 的测试。
 - `evaluations/corpus-pilot-hc3-2026-12-21.md`：HC3-Chinese 大规模配对复测报告（12,853 题、39,781 条回答；过滤子集人类 11,499 / ChatGPT 13,546 条，仅保留聚合统计）：句长 CV 中位 0.50 vs 0.29（配对 P(AI 更低)=0.827），顿号 5.11 vs 10.38/千字，句长三条件超额 5.7% vs 5.8%；冒号疑违规 7.0% vs 13.1%，ChatGPT 以句末/提示语冒号为主。
 - `evaluations/corpus-pilot-2026-12-21.md`：开放语料试点报告（中文维基百科 62 条导言与 30 对模型同题导言，仅保留聚合统计与标题）：新冒号规则在人类文本上疑违规 6.5%，旧口径会误伤约 67.7% 含冒号文档；AI 句长变异系数中位 0.22 vs 人类 0.45（AUC 0.90），顿号密度中位 40.5 vs 12.6/千字。
-- `evaluations/runs/` 十场行为评估记录（2026-12-23 第四轮复测 10/10 通过）：每场 `prompt.txt`、`input.md`、`input.sha256`、`reply.md`、`score.txt`、`verdict.md`；覆盖三档文体与十个场景，记录含修订说明与观察项。
+- `evaluations/runs/` 十三场行为评估记录（2026-12-23 复测 13/13 通过）：每场 `prompt.txt`、`input.md`、`input.sha256`、`reply.md`、`score.txt`、`verdict.md`；覆盖三档文体、十个常规场景与三个负向场景。
+- `evaluations/llm-judge-pilot-2026-12-23.md` 与同名 JSON：LLM 自动评审试点（2 评审 × 正反位置、6 对改稿、24 次判定全部偏好改稿；评审间与位置一致均为 12/12），记录同模型自评等限制。
 - `tests/test_score.py` 新增交稿说明切分、场景输入截取与剔除、场景开关和 CLI 集成测试；`tests/test_consistency.py` 新增交稿说明与三问口径的跨文件断言。
 - `tests/test_validate_skill.py`：用 unittest 覆盖校验器的结构解析、示例标点检查、frontmatter 解析与仓库整体校验。
 - `CONTRIBUTING.md`：改规则要同步三处、示例必须自己过关、CI 拦截清单。
 - `CODE_OF_CONDUCT.md`：采用 Contributor Covenant 2.1。
 - `.gitattributes` 与 `.editorconfig`：统一换行与缩进。
 - `.github/dependabot.yml`：每周检查 GitHub Actions 版本。
-- `evaluations/forward-eval.md`：七个前向评估场景、隔离要求与记录规程，覆盖误触发、只检查不改稿、样本优先、稿件内注入指令。
-- `evaluations/fixtures/`：七套合成输入，全部虚构，不含真实课程材料。
-- `evaluations/score.py`：机械判据评分脚本（破折号、冒号例外、汉字数比值、句长三条件、路标词与翻案句），支持 `--allow-em-dash` 关闭破折号检查以适配样本优先场景。
+- `evaluations/forward-eval.md`：前向评估场景、隔离要求与记录规程，覆盖误触发、只检查不改稿、样本优先、稿件内注入指令。
+- `evaluations/fixtures/`：合成输入，全部虚构，不含真实课程材料。
+- `evaluations/score.py`：机械判据评分脚本（破折号、冒号例外、汉字数比值、句长变异系数提示、路标词与翻案句），支持 `--allow-em-dash` 关闭破折号硬检查以适配样本优先与非学术档位。
 - `evaluations/runs/`：运行记录目录与模板说明；为空表示尚未运行。
 - `tests/test_score.py`：评分脚本的单元测试。
 - 校验器新增敏感内容扫描：GitHub 令牌、细粒度令牌、OpenAI 风格密钥、Bearer、AWS 访问密钥、私钥块、会话 cookie、本机用户路径、邮箱、API key 赋值。只报类别与文件，不回显内容。
